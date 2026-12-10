@@ -1,4 +1,4 @@
-// Paste your Apps Script web app URL here (Deploy > Manage deployments > Web app URL, ends in /exec).
+// Apps Script web app URL (Deploy > Manage deployments > Web app URL, ends in /exec).
 window.SHOUTOUT_CONFIG = {
-  api: 'PASTE_WEB_APP_URL_HERE'
+  api: 'https://script.google.com/macros/s/AKfycbxJO8U61IYB-DGkqoFjKI_FfUpKYzKQIU6Im7pkoaj9BEjvYlxqGmM9VIu_-W1vDQA/exec'
 };

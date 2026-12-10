@@ -28,7 +28,11 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - `python3 tests/e2e.py` — starts `tests/server.js` (static site + fake /exec running the real Code.gs), drives student → director → wall in Chromium, screenshots in `tests/shots/`.
 - Fictional students only.
 
+## Live setup (Dec 10, 2026)
+- Sheet: "Raven Band Shoutout Wall Data" (personal Gmail) — https://docs.google.com/spreadsheets/d/1hG9On7mHMfrLrVWJyqEMhOcxgVTy9UAXMO0pV2rVGWk/edit
+- Apps Script project: "Shoutout Wall Backend" (bound) — deployment "Shoutout Wall v1", Execute as Me, Anyone. URL is in config.js. Update by editing that deployment to a new version, never a new deployment.
+- Director key lives in Script Properties (Sheet menu → Shoutout Wall → Show director key). Not stored in the repo.
+
 ## Open items
-- Mat to: create the repo + Pages, create the Sheet, paste Code.gs, run Set up sheets, deploy web app, send the /exec URL (goes in config.js).
 - Confirm student Chromebooks can reach script.google.com / script.googleusercontent.com on the school network (the reflection form works, but Apps Script web apps haven't been tested on student devices).
 - First wall is created by setup as "Winterlude Shoutouts".
