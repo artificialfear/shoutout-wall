@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raven Band Shoutout Wall (TEST)</title>
+<link rel="stylesheet" href="../assets/app.css?v=7ef0a7f7">
+<link rel="stylesheet" href="beta.css?v=b76f6e9b">
+</head>
+<body class="wall-body">
+<header class="topbar wall-bar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">🪶</div>
+    <div><span class="wall-title" id="title">Shoutout Wall</span> <span class="beta-tag">TEST VERSION</span><small id="count"></small></div></div>
+  <div class="spacer"></div>
+  <div class="wall-controls" id="controls">
+    <input class="input wall-search" id="search" type="search" placeholder="🔍 Find a name" aria-label="Find a name">
+    <button class="btn hidden" id="qrBtn" type="button" title="Show or hide the QR code">📱 QR</button>
+    <button class="btn" id="modeBtn" type="button">🔦 Spotlight</button>
+    <button class="btn" id="fitBtn" type="button" title="Shrink all shoutouts to fit on one screen">🔲 Fit all</button>
+    <button class="btn" id="scrollBtn" type="button" title="Slowly scroll the wall">▶ Auto-scroll</button>
+    <button class="btn" id="smaller" type="button" aria-label="Smaller cards">A−</button>
+    <button class="btn" id="bigger" type="button" aria-label="Bigger cards">A+</button>
+    <button class="btn" id="themeToggle" type="button">☀️ Light</button>
+  </div>
+  <button class="btn primary" id="fsBtn" type="button" title="Full screen (F)">⛶ Full screen</button>
+</header>
+<div id="setupWarn" class="setup-warn hidden">This app isn't connected yet. Paste the web app URL into config.js.</div>
+<div id="previewBanner" class="setup-warn hidden">Director preview: students can't see the wall on their devices until you reveal it. <button class="btn small" id="endPreview" type="button">End preview</button></div>
+
+<!-- Tap a note to see it big -->
+<div class="zoom-view hidden" id="zoomView" role="dialog" aria-modal="true" aria-label="Shoutout">
+  <div class="zoom-card" id="zoomCard"></div>
+  <button class="zoom-close" id="zoomClose" type="button">✕ Close</button>
+</div>
+<!-- Full-screen controls: tap anywhere to show them (touch viewboards have no Esc key or hover) -->
+<button class="fs-handle" id="fsHandle" type="button" aria-label="Show controls">☰ Controls</button>
+<div class="fs-bar" id="fsBar" role="toolbar" aria-label="Wall controls">
+  <button class="btn" data-proxy="fitBtn" type="button">🔲 Fit all</button>
+  <button class="btn" data-proxy="scrollBtn" type="button">▶ Auto-scroll</button>
+  <button class="btn" data-proxy="modeBtn" type="button">🔦 Spotlight</button>
+  <button class="btn" data-proxy="smaller" type="button" aria-label="Smaller cards">A−</button>
+  <button class="btn" data-proxy="bigger" type="button" aria-label="Bigger cards">A+</button>
+  <button class="btn" data-proxy="qrBtn" type="button">📱 QR</button>
+  <button class="btn primary" id="fsExit" type="button">✕ Exit full screen</button>
+</div>
+<main>
+  <div id="loading" class="wall-empty">Loading the wall…</div>
+
+  <section id="closedView" class="wall-closed hidden">
+    <div style="font-size:64px">🎶</div>
+    <h1 id="closedTitle">The wall is being built!</h1>
+    <p id="closedText" style="font-size:20px">Shoutouts will appear here when Mr. Graham reveals the wall.</p>
+    <div id="sendLink" class="hidden">
+      <p style="font-size:22px;margin:18px 0 10px;font-weight:800">📱 Scan to send your shoutout</p>
+      <div class="qr-big" id="qrBig"></div>
+      <div class="link" id="sendUrl"></div>
+    </div>
+    <details style="margin-top:28px;text-align:left">
+      <summary class="muted" style="cursor:pointer">Director preview</summary>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <input class="input" id="keyInput" type="password" placeholder="Director key" autocomplete="off">
+        <button class="btn primary" id="keyBtn" type="button">Preview</button>
+      </div>
+    </details>
+  </section>
+
+  <section id="gridView" class="wall-grid hidden"></section>
+  <div id="emptyView" class="wall-empty hidden">No shoutouts match.</div>
+
+  <section id="spotView" class="spotlight hidden"></section>
+  <aside id="qrBadge" class="qr-badge hidden" aria-label="Scan to add your shoutout">
+    <button class="qr-close" id="qrClose" type="button" aria-label="Hide QR code">×</button>
+    <div class="qr-title">📱 Add your shoutout!</div>
+    <div class="qr-code" id="qrSmall"></div>
+    <div class="qr-url" id="qrUrl"></div>
+  </aside>
+  <div id="spotNav" class="spot-nav hidden">
+    <button class="btn" id="prevBtn" type="button" aria-label="Previous">◀</button>
+    <span id="spotPos" style="font-weight:800;min-width:80px;text-align:center"></span>
+    <button class="btn" id="playBtn" type="button">⏸ Pause</button>
+    <button class="btn" id="nextBtn" type="button" aria-label="Next">▶</button>
+  </div>
+</main>
+
+<script src="../config.js?v=72ac0bf3"></script>
+<script src="../assets/qrcode.js?v=e84be42f"></script>
+<script src="../assets/common.js?v=7b49c573"></script>
+<script src="wall.js?v=edd16135"></script>
+</body>
+</html>

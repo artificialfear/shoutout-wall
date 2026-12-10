@@ -54,6 +54,13 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Likely culprits on the viewboard: content-visibility:auto on scaled/transformed content (re-render during scroll), scaling a 145-note layer with transform (re-rasterizing), and the viewboard's older browser measuring heights differently.
 - The backend "rev" check (WALL_REV / unchanged) is still in Code.gs (deployment v6) and is harmless: the 1.6.0 wall doesn't send rev.
 
+## Test version of the wall: beta/wall.html (Dec 10, 2026)
+- Lives at /shoutout-wall/beta/wall.html, uses the same backend, assets and config (`../`). Live wall.html is untouched until Mat OKs it on the viewboard.
+- Keeps the live CSS-columns layout (works on the viewboard). Changes: notes built once and kept (slots by id; new ones inserted at top, removed ones dropped, search toggles display), Spotlight as a fixed overlay, Fit all starts from the current scale and uses height ∝ scale² estimates (≈3–4 layouts instead of ~10), sticker text-shadow instead of filter, `rev` sent so unchanged polls download nothing.
+- Bench (150 notes, 4× CPU throttle): Fit all 1.88 s → 0.97 s; Back to wall 0.31 s → 0.04 s; Fit coverage 150/150 notes, 90/90 drawings; scroll p95 17 ms on both.
+- To promote: copy beta/wall.js over assets/wall.js and fold beta/beta.css into assets/app.css (keep the appDir() QR fix only for beta), run tools/version.py, test with `python3 tests/e2e.py` and `WALL=beta/wall.html python3 tests/e2e.py`.
+- Backend: `WALL_REV` unchanged-check is back in Code.gs (live wall ignores it).
+
 ## Open items
 - Confirm student Chromebooks can reach script.google.com / script.googleusercontent.com on the school network (the reflection form works, but Apps Script web apps haven't been tested on student devices).
 - First wall is created by setup as "Winterlude Shoutouts".

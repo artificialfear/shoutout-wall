@@ -1,0 +1,9 @@
+/* Test version overrides (kept small and layout-neutral on purpose) */
+.beta-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--gold); color: #1a1a1a; font-size: 12px; font-weight: 900; vertical-align: middle; }
+/* Sticker shadows: text-shadow is much cheaper to repaint than filter: drop-shadow on 100+ notes */
+.card-stickers { filter: none; text-shadow: 0 2px 3px rgba(0,0,0,.25); }
+/* Spotlight opens over the wall (the wall underneath isn't touched, so going back is instant) */
+.spotlight { position: fixed; left: 0; right: 0; top: 73px; bottom: 0; z-index: 15; overflow: auto; min-height: 0;
+  background: var(--board); background-image: radial-gradient(var(--board-dot) 1.5px, transparent 1.6px); background-size: 16px 16px; }
+body.is-fs .spotlight { top: 0; min-height: 0; }
+.spot-nav { z-index: 16; }

@@ -6,7 +6,8 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(ROOT, 'tests', 'shots')
 os.makedirs(SHOTS, exist_ok=True)
-PORT = 8099
+PORT = int(os.environ.get('PORT', '8099'))
+WALL = os.environ.get('WALL', 'wall.html')  # WALL=beta/wall.html tests the test version
 BASE = f'http://localhost:{PORT}/'
 API = f'?api=http://localhost:{PORT}/exec'
 failures = []
@@ -69,11 +70,11 @@ try:
         send('Jordan T.', '7th Grade Band', 'person', 'Riley P.', 'Your flute solo in Winter Wonder was so smooth. You made the whole band sound better!',
              'pink', 'purple', 'marker', ['🎺', '🔥'], draw=True)
         check(page.locator('#preview .card-drawing path').count() == 2, 'preview shows the 2-stroke drawing')
-        page.screenshot(path=os.path.join(SHOTS, '1-student-compose.png'), full_page=True)
+        page.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-1-student-compose.png'), full_page=True)
         page.click('#send')
         page.wait_for_selector('#success:not(.hidden)')
         check('1 shoutout' in page.inner_text('#sentCount'), 'success screen counts sends')
-        page.screenshot(path=os.path.join(SHOTS, '2-student-sent.png'))
+        page.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-2-student-sent.png'))
 
         page.click('#another')
         check(page.input_value('#from') == 'Jordan T.', 'name stays filled for the next shoutout')
@@ -107,20 +108,20 @@ try:
         # ---------- Phone-size student view ----------
         m = browser.new_page(viewport={'width': 390, 'height': 844})
         m.goto(BASE + 'index.html' + API); m.wait_for_selector('#compose:not(.hidden)')
-        m.screenshot(path=os.path.join(SHOTS, '3-student-mobile.png'))
+        m.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-3-student-mobile.png'))
         m.close()
 
         # ---------- Wall before reveal ----------
         wall = browser.new_page(viewport={'width': 1920, 'height': 1080})
-        wall.goto(BASE + 'wall' + API)  # GitHub Pages also serves wall.html at /wall
+        wall.goto(BASE + WALL.replace('.html', '') + API)  # GitHub Pages also serves wall.html at /wall
         wall.wait_for_selector('#closedView:not(.hidden)')
         check(wall.inner_text('#sendUrl') == f'localhost:{PORT}/', 'QR link points to the student page even when wall opened without .html')
-        wall.goto(BASE + 'wall.html' + API)
+        wall.goto(BASE + WALL + API)
         wall.wait_for_selector('#closedView:not(.hidden)')
         check(wall.inner_text('#sendUrl') == f'localhost:{PORT}/', 'QR link points to the student page from wall.html')
         check(wall.locator('#gridView .card').count() == 0, 'wall hidden before reveal')
         check(wall.locator('#qrBig svg').count() == 1, 'big QR code shown while wall is closed')
-        wall.screenshot(path=os.path.join(SHOTS, '4-wall-closed.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-4-wall-closed.png'))
 
         # ---------- Director ----------
         admin = browser.new_page(viewport={'width': 1366, 'height': 900})
@@ -135,7 +136,7 @@ try:
         admin.wait_for_selector('.qitem')
         check(admin.inner_text('#nPending') == '7', 'director sees 7 pending')
         check(admin.locator('.flag').count() >= 2, 'flags shown (lol/squeaked, drawing)')
-        admin.screenshot(path=os.path.join(SHOTS, '5-director-pending.png'), full_page=True)
+        admin.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-5-director-pending.png'), full_page=True)
         admin.click('#approveClean')
         admin.wait_for_timeout(500)
         check(admin.inner_text('#nApproved') == '5', 'approve-all-without-flags approved 5')
@@ -161,31 +162,31 @@ try:
         wall.click('#qrBtn')
         check(wall.locator('#qrBadge:not(.hidden)').count() == 1, 'QR button brings it back')
         wall.wait_for_timeout(600)
-        wall.screenshot(path=os.path.join(SHOTS, '6-wall-grid.png'))
-        wall.fill('#search', 'riley')
-        check(wall.locator('#gridView .card').count() == 1, 'search finds a name')
-        wall.fill('#search', '')
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-6-wall-grid.png'))
+        wall.fill('#search', 'riley'); wall.wait_for_timeout(500)
+        check(wall.locator('#gridView .card:visible').count() == 1, 'search finds a name')
+        wall.fill('#search', ''); wall.wait_for_timeout(500)
         wall.click('#modeBtn')
         wall.wait_for_selector('#spotView .card')
         wall.wait_for_timeout(600)
-        wall.screenshot(path=os.path.join(SHOTS, '7-wall-spotlight.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-7-wall-spotlight.png'))
         wall.click('#themeToggle')
         wall.click('#modeBtn')
         wall.wait_for_timeout(500)
-        wall.screenshot(path=os.path.join(SHOTS, '8-wall-light.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-8-wall-light.png'))
 
         # Live: a new approved shoutout pops onto an open wall without reloading
         wall.click('#themeToggle')
-        before = wall.locator('#gridView .card').count()
+        before = wall.locator('#gridView .card:visible').count()
         page.click('#cats [data-k="person"]'); page.fill('#to', 'Live Test'); page.fill('#message', 'This one should pop in live!')
         page.click('#send'); page.wait_for_selector('#success:not(.hidden)')
         admin.click('#refresh'); admin.wait_for_timeout(500)
         admin.click('.tab[data-tab="Pending"]')
         admin.locator('.qitem', has_text='Live Test').get_by_role('button', name='✔ Approve').click()
         wall.wait_for_selector('#gridView .card.new', timeout=20000)
-        check(wall.locator('#gridView .card').count() == before + 1, 'approved shoutout appears live on the wall')
+        check(wall.locator('#gridView .card:visible').count() == before + 1, 'approved shoutout appears live on the wall')
         check('Live Test' in wall.locator('#gridView .card').first.inner_text(), 'newest shoutout is first on the wall')
-        wall.screenshot(path=os.path.join(SHOTS, '10-wall-live-new.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-10-wall-live-new.png'))
         wall.click('#fsBtn'); wall.wait_for_timeout(800)
         check(wall.evaluate("document.body.classList.contains('is-fs')"), 'full screen hides the top bar')
         wall.wait_for_timeout(6500)  # bar hides itself
@@ -193,7 +194,7 @@ try:
         wall.mouse.click(700, 600)  # a tap anywhere on a touch viewboard
         wall.wait_for_timeout(400)
         check(wall.locator('#fsExit').is_visible(), 'tap anywhere shows controls with an Exit button')
-        wall.screenshot(path=os.path.join(SHOTS, '11-wall-fullscreen.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-11-wall-fullscreen.png'))
         # add more cards so Fit all has something to shrink
         for i in range(14):
             urllib.request.urlopen(urllib.request.Request(f'http://localhost:{PORT}/exec', data=json.dumps({'action': 'submit', 'from': f'Student {i}', 'fromBand': '8th Grade Band', 'category': 'person', 'to': f'Friend {i}', 'message': 'Great job at Winterlude! You played your part with confidence and great tone.' * (1 + i % 2), 'card': ['yellow','pink','mint','sky','lavender','peach','lime'][i % 7], 'ink': 'navy', 'font': 'hand'}).encode(), method='POST'))
@@ -205,14 +206,14 @@ try:
         fits = wall.evaluate("document.documentElement.scrollHeight <= window.innerHeight + 2")
         check(fits, 'Fit all: every shoutout fits on one screen (no scrolling)')
         wall.wait_for_timeout(6500)
-        wall.screenshot(path=os.path.join(SHOTS, '12-wall-fit-all.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-12-wall-fit-all.png'))
         # Tap a note to see it big, tap again to close
         wall.locator('#gridView .card', has_text='Riley P.').click()
         wall.wait_for_timeout(500)
         check(wall.locator('#zoomView:not(.hidden) .card').count() == 1, 'tapping a note opens it big')
         zb = wall.locator('#zoomView .card').bounding_box()
         check(zb['height'] <= 1080 and zb['width'] > 800, f"big note fits the screen ({int(zb['width'])}x{int(zb['height'])})")
-        wall.screenshot(path=os.path.join(SHOTS, '13-wall-zoom.png'))
+        wall.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-13-wall-zoom.png'))
         wall.locator('#zoomView .card').click()
         wall.wait_for_timeout(300)
         check(wall.locator('#zoomView.hidden').count() == 1, 'tapping again closes it')
@@ -223,9 +224,9 @@ try:
 
         # Student device view of the revealed wall (Chromebook)
         dev = browser.new_page(viewport={'width': 1366, 'height': 768})
-        dev.goto(BASE + 'wall.html' + API)
+        dev.goto(BASE + WALL + API)
         dev.wait_for_selector('#gridView .card')
-        dev.screenshot(path=os.path.join(SHOTS, '9-wall-chromebook.png'))
+        dev.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-9-wall-chromebook.png'))
         browser.close()
 finally:
     server.terminate()
