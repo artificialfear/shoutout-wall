@@ -1,0 +1,180 @@
+/* Backend tests: node tests/backend.test.js  (fictional students only) */
+'use strict';
+const assert = require('assert');
+const { makeEnv } = require('./gas-mock');
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { console.error('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+}
+
+function fresh() {
+  const env = makeEnv();
+  const key = env.ctx.setup();
+  return { env, key };
+}
+
+const good = { action: 'submit', from: 'Jordan T.', fromBand: '7th Grade Band', category: 'person', to: 'Riley P.',
+  message: 'Your flute solo in the second song was beautiful!', card: 'pink', ink: 'purple', font: 'marker', stickers: ['🎺', '🔥'] };
+
+test('setup creates a wall, sheets and a director key', () => {
+  const { env, key } = fresh();
+  assert.ok(/^RAVEN-[A-Z0-9]{8}$/.test(key));
+  const cfg = env.get({ action: 'config' });
+  assert.strictEqual(cfg.wall.title, 'Winterlude Shoutouts');
+  assert.strictEqual(cfg.wall.open, true);
+  assert.strictEqual(cfg.wall.revealed, false);
+  assert.deepStrictEqual(env.sheets.Shoutouts.data[0].slice(0, 3), ['ID', 'Submitted', 'Wall ID']);
+});
+
+test('submit saves as Pending with style fields', () => {
+  const { env } = fresh();
+  const r = env.post(good);
+  assert.ok(r.ok, r.error);
+  const row = env.sheets.Shoutouts.data[1];
+  assert.strictEqual(row[13], 'Pending');
+  assert.strictEqual(row[8], 'pink');
+  assert.strictEqual(row[9], 'purple');
+  assert.strictEqual(row[10], 'marker');
+  assert.strictEqual(row[11], '🎺 🔥');
+});
+
+test('wall shows nothing until revealed, then only approved cards', () => {
+  const { env, key } = fresh();
+  const a = env.post(good);
+  env.post(Object.assign({}, good, { to: 'The trumpets', category: 'section', message: 'Loud and proud in the fanfare!' }));
+  let w = env.get({ action: 'wall' });
+  assert.strictEqual(w.revealed, false);
+  assert.strictEqual(w.cards.length, 0);
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  const wallId = env.get({ action: 'config' }).wall.id;
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, revealed: true });
+  w = env.get({ action: 'wall' });
+  assert.strictEqual(w.revealed, true);
+  assert.strictEqual(w.cards.length, 1);
+  assert.strictEqual(w.cards[0].to, 'Riley P.');
+  assert.strictEqual(w.cards[0].flags, undefined, 'flags must not be public');
+  assert.strictEqual(w.cards[0].status, undefined, 'status must not be public');
+});
+
+test('director preview shows approved cards before reveal', () => {
+  const { env, key } = fresh();
+  const a = env.post(good);
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  const p = env.post({ action: 'adminPreview', key });
+  assert.ok(p.ok && p.preview);
+  assert.strictEqual(p.cards.length, 1);
+});
+
+test('admin actions need the right key and lock out after 10 misses', () => {
+  const { env, key } = fresh();
+  const bad = env.post({ action: 'adminList', key: 'nope' });
+  assert.strictEqual(bad.ok, false);
+  assert.strictEqual(bad.auth, false);
+  for (let i = 0; i < 10; i++) env.post({ action: 'adminList', key: 'nope' });
+  const locked = env.post({ action: 'adminList', key });
+  assert.ok(/Too many/.test(locked.error));
+});
+
+test('closed walls refuse shoutouts', () => {
+  const { env, key } = fresh();
+  const wallId = env.get({ action: 'config' }).wall.id;
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, open: false });
+  const r = env.post(good);
+  assert.strictEqual(r.ok, false);
+  assert.ok(/closed/.test(r.error));
+});
+
+test('validation: name, band, category, message', () => {
+  const { env } = fresh();
+  assert.ok(/name/.test(env.post(Object.assign({}, good, { from: 'J' })).error));
+  assert.ok(/band/.test(env.post(Object.assign({}, good, { fromBand: 'Jazz Band' })).error));
+  assert.ok(/who/.test(env.post(Object.assign({}, good, { category: 'enemy' })).error));
+  assert.ok(/message/.test(env.post(Object.assign({}, good, { message: '  ' })).error));
+});
+
+test('bad colors/fonts fall back, unknown stickers are dropped, max 3', () => {
+  const { env } = fresh();
+  env.post(Object.assign({}, good, { card: 'neon', ink: '#ff0000', font: 'papyrus', stickers: ['🎺', '💩', '🔥', '⭐', '🏆'] }));
+  const row = env.sheets.Shoutouts.data[1];
+  assert.strictEqual(row[8], 'yellow');
+  assert.strictEqual(row[9], 'black');
+  assert.strictEqual(row[10], 'hand');
+  assert.strictEqual(row[11], '🎺 🔥 ⭐');
+});
+
+test('text that looks like a formula is stored as text', () => {
+  const { env } = fresh();
+  env.post(Object.assign({}, good, { message: '=IMPORTXML("http://x","//a") great job' , to: '+Riley' }));
+  const row = env.sheets.Shoutouts.data[1];
+  assert.ok(!String(row[7]).startsWith('#FORMULA'), 'message became a formula');
+  assert.ok(!String(row[6]).startsWith('#FORMULA'), 'to became a formula');
+  assert.strictEqual(row[7].slice(0, 1), '=');
+});
+
+test('drawings: valid strokes saved, coordinates clamped, junk rejected', () => {
+  const { env } = fresh();
+  const drawing = JSON.stringify({ s: [['red', 8, [10, 10, 50, 60, 900, -5]], ['blue', 4, [100, 100]]] });
+  assert.ok(env.post(Object.assign({}, good, { drawing })).ok);
+  const saved = JSON.parse(env.sheets.Shoutouts.data[1][12]);
+  assert.deepStrictEqual(saved.s[0][2], [10, 10, 50, 60, 600, 0]);
+  assert.ok(/flagged|has drawing/.test(env.sheets.Shoutouts.data[1][14]));
+  assert.strictEqual(env.post(Object.assign({}, good, { message: 'x2 great', drawing: '{"s":[["chartreuse",8,[1,2]]]}' })).ok, false);
+  assert.strictEqual(env.post(Object.assign({}, good, { message: 'x3 great', drawing: '<script>' })).ok, false);
+  const huge = JSON.stringify({ s: [['red', 8, new Array(30000).fill(5)]] });
+  assert.ok(/too big/.test(env.post(Object.assign({}, good, { message: 'x4 great', drawing: huge })).error));
+});
+
+test('flags: bad words, self shoutout, all caps', () => {
+  const { env } = fresh();
+  env.post(Object.assign({}, good, { message: 'lol you squeaked so much' }));
+  env.post(Object.assign({}, good, { to: 'Jordan T.', message: 'I was great today honestly' }));
+  env.post(Object.assign({}, good, { message: 'YOU WERE AMAZING ON THE DRUMS TODAY' }));
+  const f = env.sheets.Shoutouts.data.slice(1).map((r) => r[14]);
+  assert.ok(/words: .*lol/.test(f[0]) && /squeaked/.test(f[0]), f[0]);
+  assert.ok(/same name/.test(f[1]), f[1]);
+  assert.ok(/all caps/.test(f[2]), f[2]);
+});
+
+test('duplicate sends are ignored; rate limit per name', () => {
+  const { env } = fresh();
+  const a = env.post(good), b = env.post(good);
+  assert.strictEqual(a.id, b.id);
+  assert.strictEqual(env.sheets.Shoutouts.data.length, 2);
+  for (let i = 0; i < 11; i++) env.post(Object.assign({}, good, { message: 'Great job number ' + i }));
+  const r = env.post(Object.assign({}, good, { message: 'One too many' }));
+  assert.ok(/break/.test(r.error));
+});
+
+test('bulk approve, edit and remove drawing', () => {
+  const { env, key } = fresh();
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push(env.post(Object.assign({}, good, { from: 'Student ' + i, message: 'Nice work ' + i, drawing: i === 0 ? '{"s":[["red",8,[1,1,5,5]]]}' : '' })).id);
+  const r = env.post({ action: 'adminSetStatus', key, ids: ids.slice(0, 4), status: 'Approved' });
+  assert.strictEqual(r.changed, 4);
+  const e = env.post({ action: 'adminEdit', key, id: ids[0], from: 'Student Zero', to: 'Riley P.', message: 'Edited!', removeDrawing: true });
+  assert.ok(e.ok, e.error);
+  const list = env.post({ action: 'adminList', key }).items;
+  assert.strictEqual(list.filter((x) => x.status === 'Approved').length, 4);
+  const edited = list.find((x) => x.id === ids[0]);
+  assert.strictEqual(edited.message, 'Edited!');
+  assert.strictEqual(edited.drawing, '');
+});
+
+test('new wall becomes active; old wall still viewable by id', () => {
+  const { env, key } = fresh();
+  const oldId = env.get({ action: 'config' }).wall.id;
+  const a = env.post(good);
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  env.post({ action: 'adminUpdateWall', key, wall: oldId, revealed: true });
+  const c = env.post({ action: 'adminCreateWall', key, title: 'Spring Concert Shoutouts' });
+  assert.ok(c.ok);
+  assert.strictEqual(env.get({ action: 'config' }).wall.title, 'Spring Concert Shoutouts');
+  assert.strictEqual(c.walls.filter((w) => w.active).length, 1);
+  assert.strictEqual(env.get({ action: 'wall', wall: oldId }).cards.length, 1);
+  env.post(Object.assign({}, good, { message: 'For the spring wall' }));
+  const spring = env.post({ action: 'adminList', key }).items;
+  assert.strictEqual(spring.length, 1);
+});
+
+console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

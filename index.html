@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raven Band Shoutouts</title>
+<link rel="stylesheet" href="assets/app.css?v=27a10bc7">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">🪶</div><div>Raven Band Shoutouts<small id="wallTitle">Loading…</small></div></div>
+  <div class="spacer"></div>
+  <button class="btn" id="themeToggle" type="button">🌙 Dark</button>
+</header>
+<div id="setupWarn" class="setup-warn hidden">This app isn't connected yet. Mr. Graham needs to paste the web app URL into config.js.</div>
+
+<div id="loading" class="notice"><h2>Loading…</h2><p class="muted">Getting the shoutout wall ready.</p></div>
+
+<div id="closed" class="notice hidden">
+  <div style="font-size:56px">🔒</div>
+  <h2 id="closedTitle">Shoutouts are closed right now</h2>
+  <p class="muted" id="closedText">Check back after our next concert!</p>
+  <p><a href="wall.html" class="btn">See the Shoutout Wall</a></p>
+</div>
+
+<div id="success" class="success hidden">
+  <div class="big-emoji">🎉</div>
+  <h2>Shoutout sent!</h2>
+  <p>Mr. Graham will check it, and then it goes up on the wall.</p>
+  <p class="muted" id="sentCount"></p>
+  <button class="btn primary big" id="another" type="button">Send another shoutout</button>
+</div>
+
+<main id="compose" class="compose hidden">
+  <div>
+    <section class="panel">
+      <h2><span class="num">1</span> About you</h2>
+      <div class="row2">
+        <label class="field"><span>Your name</span><input class="input" id="from" maxlength="40" autocomplete="off" placeholder="First name + last initial"></label>
+        <label class="field"><span>Your band</span>
+          <select class="input" id="fromBand"><option value="">Pick your band…</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2><span class="num">2</span> Who is your shoutout for?</h2>
+      <p class="hint">Pick someone other than yourself: a classmate, a section, another band, a narrator…</p>
+      <div class="chips" id="cats" role="group" aria-label="Shoutout for"></div>
+      <label class="field" id="toWrap"><span id="toLabel">Their name</span><input class="input" id="to" maxlength="60" autocomplete="off"></label>
+      <label class="field hidden" id="toBandWrap"><span>Which band?</span>
+        <select class="input" id="toBand"></select>
+      </label>
+    </section>
+
+    <section class="panel">
+      <h2><span class="num">3</span> Your message</h2>
+      <p class="hint">Be specific! Tell them <b>what</b> they did well. Need a start? Tap one:</p>
+      <div class="chips" id="starters" style="margin-bottom:10px"></div>
+      <textarea class="input" id="message" maxlength="300" placeholder="You sounded amazing when…"></textarea>
+      <div class="counter" id="counter">0 / 300</div>
+      <ul class="rules"><li>Positive</li><li>About someone else</li><li>Specific</li></ul>
+    </section>
+
+    <section class="panel">
+      <h2><span class="num">4</span> Make it colorful</h2>
+      <div class="style-label">Card color</div>
+      <div class="swatches" id="cardColors" role="group" aria-label="Card color"></div>
+      <div class="style-label">Writing color</div>
+      <div class="swatches" id="inkColors" role="group" aria-label="Writing color"></div>
+      <div class="style-label">Writing style</div>
+      <div class="chips" id="fonts" role="group" aria-label="Writing style"></div>
+      <div class="style-label">Stickers <small id="stickerCount">pick up to 3</small></div>
+      <div class="swatches" id="stickers" role="group" aria-label="Stickers"></div>
+      <div class="style-label">Drawing <small>optional</small></div>
+      <button class="btn" id="drawToggle" type="button">✏️ Add a drawing</button>
+      <div class="draw-wrap hidden" id="drawWrap">
+        <div class="draw-tools" id="drawColors" role="group" aria-label="Pen color"></div>
+        <div class="draw-tools">
+          <span class="muted" style="font-weight:700">Pen:</span>
+          <span id="drawSizes" style="display:flex;gap:8px" role="group" aria-label="Pen size"></span>
+          <span class="spacer"></span>
+          <button class="btn small" id="drawUndo" type="button">↶ Undo</button>
+          <button class="btn small" id="drawClear" type="button">🗑 Clear</button>
+        </div>
+        <div class="draw-canvas-box" id="drawBox"><canvas id="drawCanvas" aria-label="Drawing pad"></canvas></div>
+        <div class="meter" id="drawMeter" title="Drawing space used"><i></i></div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn small danger" id="drawRemove" type="button">Remove drawing</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="preview-pane">
+    <p class="preview-title">Preview</p>
+    <div class="preview-board" id="preview"></div>
+    <div class="send-area">
+      <div class="error-box hidden" id="error"></div>
+      <button class="btn primary big" id="send" type="button">Send shoutout 🚀</button>
+      <p class="muted" style="margin:0;font-size:14px;text-align:center">Mr. Graham approves every shoutout before it goes on the wall.</p>
+    </div>
+  </aside>
+</main>
+
+<script src="config.js?v=5c527507"></script>
+<script src="assets/common.js?v=026ca581"></script>
+<script src="assets/student.js?v=6fcc929e"></script>
+</body>
+</html>

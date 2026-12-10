@@ -1,0 +1,177 @@
+"""End-to-end check: student sends styled shoutouts (with a drawing), director approves, wall reveals.
+Run:  python3 tests/e2e.py   (starts tests/server.js itself; screenshots go to tests/shots/)"""
+import os, subprocess, sys, time, urllib.request, json
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOTS = os.path.join(ROOT, 'tests', 'shots')
+os.makedirs(SHOTS, exist_ok=True)
+PORT = 8099
+BASE = f'http://localhost:{PORT}/'
+API = f'?api=http://localhost:{PORT}/exec'
+failures = []
+
+def check(cond, msg):
+    print(('  ok   ' if cond else '  FAIL ') + msg)
+    if not cond:
+        failures.append(msg)
+
+server = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'server.js'), str(PORT)], stdout=subprocess.PIPE)
+time.sleep(0.8)
+try:
+    key = urllib.request.urlopen(BASE + '__reset').read().decode()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chromium')
+        # ---------- Student (Chromebook size) ----------
+        page = browser.new_page(viewport={'width': 1366, 'height': 768})
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(BASE + 'index.html' + API)
+        page.wait_for_selector('#compose:not(.hidden)')
+        check(page.inner_text('#wallTitle') == 'Winterlude Shoutouts', 'student page shows wall title')
+
+        def send(frm, band, cat, to, msg, card, ink, font, stickers, draw=False):
+            page.fill('#from', frm)
+            page.select_option('#fromBand', band)
+            page.click(f'#cats [data-k="{cat}"]')
+            if cat == 'band':
+                page.select_option('#toBand', to)
+            else:
+                page.fill('#to', to)
+            page.fill('#message', msg)
+            page.click(f'#cardColors [data-k="{card}"]')
+            page.click(f'#inkColors [data-k="{ink}"]')
+            page.click(f'#fonts [data-k="{font}"]')
+            for s in stickers:
+                page.click(f'#stickers [data-k="{s}"]')
+            if draw:
+                page.click('#drawToggle')
+                page.click('#drawColors [data-k="red"]')
+                page.locator('#drawCanvas').scroll_into_view_if_needed()
+                box = page.locator('#drawCanvas').bounding_box()
+                # a star-ish zigzag and a smile
+                x0, y0, w, h = box['x'], box['y'], box['width'], box['height']
+                page.mouse.move(x0 + w * .2, y0 + h * .7); page.mouse.down()
+                for i, (fx, fy) in enumerate([(.3, .2), (.4, .7), (.5, .2), (.6, .7), (.7, .2), (.8, .7)]):
+                    page.mouse.move(x0 + w * fx, y0 + h * fy, steps=8)
+                page.mouse.up()
+                page.click('#drawColors [data-k="blue"]')
+                page.click('#drawSizes [data-k="16"]')
+                page.locator('#drawCanvas').scroll_into_view_if_needed()
+                box = page.locator('#drawCanvas').bounding_box()
+                x0, y0, w, h = box['x'], box['y'], box['width'], box['height']
+                page.mouse.move(x0 + w * .25, y0 + h * .85); page.mouse.down()
+                page.mouse.move(x0 + w * .5, y0 + h * .95, steps=10)
+                page.mouse.move(x0 + w * .75, y0 + h * .85, steps=10)
+                page.mouse.up()
+            return page
+
+        send('Jordan T.', '7th Grade Band', 'person', 'Riley P.', 'Your flute solo in Winter Wonder was so smooth. You made the whole band sound better!',
+             'pink', 'purple', 'marker', ['🎺', '🔥'], draw=True)
+        check(page.locator('#preview .card-drawing path').count() == 2, 'preview shows the 2-stroke drawing')
+        page.screenshot(path=os.path.join(SHOTS, '1-student-compose.png'), full_page=True)
+        page.click('#send')
+        page.wait_for_selector('#success:not(.hidden)')
+        check('1 shoutout' in page.inner_text('#sentCount'), 'success screen counts sends')
+        page.screenshot(path=os.path.join(SHOTS, '2-student-sent.png'))
+
+        page.click('#another')
+        check(page.input_value('#from') == 'Jordan T.', 'name stays filled for the next shoutout')
+        check(page.input_value('#message') == '', 'message cleared for the next shoutout')
+        # self-shoutout blocked on the client
+        page.click('#cats [data-k="person"]'); page.fill('#to', 'jordan'); page.fill('#message', 'I did great')
+        page.click('#send')
+        check('someone other than you' in page.inner_text('#error'), 'self-shoutout is blocked')
+
+        samples = [
+            ('Ava M.', '8th Grade Band', 'section', 'The low brass', 'That opening chord in Frost Fanfare shook the whole gym!', 'sky', 'navy', 'hand', ['🎶']),
+            ('Marcus L.', '6th Grade Beginning Band', 'band', '8th Grade Band', 'You sounded like a high school band. I want to sound like that someday!', 'mint', 'forest', 'neat', ['👏', '🏆', '⭐']),
+            ('Sofia R.', '6th Grade Intermediate Band', 'narrator', 'Kendall B.', 'Your narration was clear and confident!', 'yellow', 'crimson', 'hand', ['💜']),
+            ('Eli W.', '8th Grade Band', 'person', 'Dev S.', 'lol you squeaked but it was still good', 'lavender', 'black', 'neat', []),
+            ('Nia C.', '7th Grade Band', 'other', 'The stage crew', 'Thanks for setting up all the chairs and stands so fast!', 'peach', 'brown', 'marker', ['🙌']),
+            ('Caleb H.', '7th Grade Band', 'section', 'Percussion', 'The snow sleigh bells were perfect!!', 'lime', 'teal', 'hand', ['🥁', '❄️']),
+        ]
+        for s in samples:
+            send(*s)
+            page.click('#send')
+            page.wait_for_selector('#success:not(.hidden)')
+            page.click('#another')
+
+        # draft survives a reload (crashed Chromebook)
+        page.fill('#to', 'Draft Person'); page.fill('#message', 'This is a draft I was typing')
+        page.wait_for_timeout(400)
+        page.reload(); page.wait_for_selector('#compose:not(.hidden)')
+        check(page.input_value('#message') == 'This is a draft I was typing', 'draft survives a page reload')
+        check(not errors, 'no JS errors on student page: ' + '; '.join(errors))
+
+        # ---------- Phone-size student view ----------
+        m = browser.new_page(viewport={'width': 390, 'height': 844})
+        m.goto(BASE + 'index.html' + API); m.wait_for_selector('#compose:not(.hidden)')
+        m.screenshot(path=os.path.join(SHOTS, '3-student-mobile.png'))
+        m.close()
+
+        # ---------- Wall before reveal ----------
+        wall = browser.new_page(viewport={'width': 1920, 'height': 1080})
+        wall.goto(BASE + 'wall.html' + API)
+        wall.wait_for_selector('#closedView:not(.hidden)')
+        check(wall.locator('#gridView .card').count() == 0, 'wall hidden before reveal')
+        wall.screenshot(path=os.path.join(SHOTS, '4-wall-closed.png'))
+
+        # ---------- Director ----------
+        admin = browser.new_page(viewport={'width': 1366, 'height': 900})
+        aerr = []
+        admin.on('pageerror', lambda e: aerr.append(str(e)))
+        admin.goto(BASE + 'admin.html' + API)
+        admin.fill('#key', 'WRONG-KEY'); admin.click('#loginBtn')
+        admin.wait_for_selector('#loginError:not(.hidden)')
+        check('not right' in admin.inner_text('#loginError'), 'wrong key rejected')
+        admin.fill('#key', key); admin.click('#loginBtn')
+        admin.wait_for_selector('#mainView:not(.hidden)')
+        admin.wait_for_selector('.qitem')
+        check(admin.inner_text('#nPending') == '7', 'director sees 7 pending')
+        check(admin.locator('.flag').count() >= 2, 'flags shown (lol/squeaked, drawing)')
+        admin.screenshot(path=os.path.join(SHOTS, '5-director-pending.png'), full_page=True)
+        admin.click('#approveClean')
+        admin.wait_for_timeout(500)
+        check(admin.inner_text('#nApproved') == '5', 'approve-all-without-flags approved 5')
+        # approve the drawing one, hide the "lol" one
+        admin.locator('.qitem', has_text='Riley P.').get_by_role('button', name='✔ Approve').click()
+        admin.wait_for_timeout(300)
+        admin.locator('.qitem', has_text='Dev S.').get_by_role('button', name='✖ Hide').click()
+        admin.wait_for_timeout(300)
+        check(admin.inner_text('#nApproved') == '6' and admin.inner_text('#nHidden') == '1', 'manual approve and hide')
+        admin.click('#revealToggle')
+        admin.wait_for_timeout(500)
+        check(not aerr, 'no JS errors on director page: ' + '; '.join(aerr))
+
+        # ---------- Wall after reveal ----------
+        wall.reload()
+        wall.wait_for_selector('#gridView .card')
+        check(wall.locator('#gridView .card').count() == 6, 'wall shows the 6 approved cards')
+        check('Dev S.' not in wall.inner_text('#gridView'), 'hidden card not on wall')
+        check(wall.locator('#gridView .card-drawing path').count() == 2, 'drawing renders on wall')
+        wall.wait_for_timeout(600)
+        wall.screenshot(path=os.path.join(SHOTS, '6-wall-grid.png'))
+        wall.fill('#search', 'riley')
+        check(wall.locator('#gridView .card').count() == 1, 'search finds a name')
+        wall.fill('#search', '')
+        wall.click('#modeBtn')
+        wall.wait_for_selector('#spotView .card')
+        wall.wait_for_timeout(600)
+        wall.screenshot(path=os.path.join(SHOTS, '7-wall-spotlight.png'))
+        wall.click('#themeToggle')
+        wall.click('#modeBtn')
+        wall.wait_for_timeout(500)
+        wall.screenshot(path=os.path.join(SHOTS, '8-wall-light.png'))
+
+        # Student device view of the revealed wall (Chromebook)
+        dev = browser.new_page(viewport={'width': 1366, 'height': 768})
+        dev.goto(BASE + 'wall.html' + API)
+        dev.wait_for_selector('#gridView .card')
+        dev.screenshot(path=os.path.join(SHOTS, '9-wall-chromebook.png'))
+        browser.close()
+finally:
+    server.terminate()
+
+print('\nE2E: ' + ('ALL PASSED' if not failures else f'{len(failures)} FAILED'))
+sys.exit(1 if failures else 0)

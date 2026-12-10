@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shoutout Wall · Director</title>
+<link rel="stylesheet" href="assets/app.css?v=27a10bc7">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">🪶</div><div>Shoutout Wall<small>Director tools</small></div></div>
+  <div class="spacer"></div>
+  <a class="btn" id="openWall" href="wall.html" target="_blank" rel="noopener">🧱 Open wall</a>
+  <button class="btn" id="themeToggle" type="button">🌙 Dark</button>
+  <button class="btn hidden" id="signOut" type="button">Sign out</button>
+</header>
+<div id="setupWarn" class="setup-warn hidden">Not connected yet. Paste the Apps Script web app URL into config.js.</div>
+
+<section id="loginView" class="panel admin-login">
+  <h2>Director sign in</h2>
+  <p class="hint">Use the director key from your sheet (menu: Shoutout Wall → Show director key).</p>
+  <label class="field"><span>Director key</span><input class="input" id="key" type="password" autocomplete="off"></label>
+  <label class="toggle" style="font-weight:600"><input type="checkbox" id="remember"> Remember on this device</label>
+  <p class="muted" style="font-size:13px">Only check this on your own computer, not the shared viewboard.</p>
+  <div class="error-box hidden" id="loginError"></div>
+  <button class="btn primary big" id="loginBtn" type="button" style="width:100%;margin-top:8px">Sign in</button>
+</section>
+
+<main id="mainView" class="admin hidden">
+  <section class="panel">
+    <div class="wall-panel">
+      <label class="field" style="margin:0;min-width:260px"><span>Wall</span><select class="input" id="wallSelect"></select></label>
+      <label class="toggle"><input type="checkbox" id="openToggle"> Students can send shoutouts</label>
+      <label class="toggle"><input type="checkbox" id="revealToggle"> Wall revealed to student devices</label>
+      <button class="btn hidden" id="makeActive" type="button">⭐ Make this the active wall</button>
+    </div>
+    <p class="muted" id="activeNote" style="margin:10px 0 0;font-size:14px"></p>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-weight:700">Links &amp; new wall</summary>
+      <div class="links" style="margin-top:10px">
+        <div>Student link (send shoutouts): <code id="studentLink"></code> <button class="btn small" data-copy="studentLink" type="button">Copy</button></div>
+        <div>Wall link: <code id="wallLink"></code> <button class="btn small" data-copy="wallLink" type="button">Copy</button></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <input class="input" id="newTitle" placeholder='New wall title, like "Spring Concert Shoutouts"' style="flex:1;min-width:240px">
+        <button class="btn primary" id="newWall" type="button">＋ Create new wall</button>
+      </div>
+      <p class="muted" style="font-size:13px">A new wall becomes the active wall: students' shoutouts go there. Old walls stay saved.</p>
+    </details>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="Pending" aria-selected="true" type="button">Pending <span id="nPending">0</span></button>
+    <button class="tab" role="tab" data-tab="Approved" aria-selected="false" type="button">Approved <span id="nApproved">0</span></button>
+    <button class="tab" role="tab" data-tab="Hidden" aria-selected="false" type="button">Hidden <span id="nHidden">0</span></button>
+    <span class="spacer"></span>
+    <button class="btn ok" id="approveClean" type="button">✔ Approve all without flags</button>
+    <button class="btn" id="refresh" type="button">↻ Refresh</button>
+  </div>
+  <div id="queue" class="queue"></div>
+  <p id="emptyQueue" class="wall-empty hidden">Nothing here yet.</p>
+</main>
+
+<script src="config.js?v=5c527507"></script>
+<script src="assets/common.js?v=026ca581"></script>
+<script src="assets/admin.js?v=872bfb72"></script>
+</body>
+</html>

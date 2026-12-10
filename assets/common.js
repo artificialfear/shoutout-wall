@@ -1,0 +1,214 @@
+/* Raven Band Shoutout Wall — shared code (palettes, API, card renderer, theme) */
+(function () {
+  'use strict';
+
+  // ---- Palettes (keys must match apps-script/Code.gs) ----
+  var CARD_COLORS = {
+    yellow: { hex: '#FFF1A1', name: 'Yellow' },
+    pink: { hex: '#FFC6DC', name: 'Pink' },
+    mint: { hex: '#C3F2D6', name: 'Mint' },
+    sky: { hex: '#C4E3FF', name: 'Sky' },
+    lavender: { hex: '#E0D1FF', name: 'Lavender' },
+    peach: { hex: '#FFD3B0', name: 'Peach' },
+    lime: { hex: '#E2F59E', name: 'Lime' },
+    white: { hex: '#FFFFFF', name: 'White' }
+  };
+  var INK_COLORS = {
+    black: { hex: '#1A1A1A', name: 'Black' },
+    navy: { hex: '#1B2A6B', name: 'Navy' },
+    purple: { hex: '#5B21B6', name: 'Purple' },
+    crimson: { hex: '#B0123A', name: 'Red' },
+    forest: { hex: '#146B3A', name: 'Green' },
+    teal: { hex: '#0B6570', name: 'Teal' },
+    brown: { hex: '#7A3E12', name: 'Brown' },
+    magenta: { hex: '#A3127A', name: 'Magenta' }
+  };
+  var DRAW_COLORS = {
+    black: '#1A1A1A', red: '#E0262B', orange: '#F07C12', gold: '#D9A400', green: '#1E9E4A', blue: '#1F6FE0',
+    purple: '#7B3FE4', pink: '#E8459A', brown: '#8A4B1C', gray: '#8A8F98', white: '#FFFFFF'
+  };
+  var DRAW_SIZES = [4, 8, 16];
+  var FONTS = {
+    hand: { name: 'Handwritten', css: "'Patrick Hand', 'Comic Sans MS', cursive" },
+    marker: { name: 'Marker', css: "'Permanent Marker', 'Comic Sans MS', cursive" },
+    neat: { name: 'Neat', css: "system-ui, 'Segoe UI', Roboto, Arial, sans-serif" }
+  };
+  var STICKERS = ['🎺', '🎷', '🥁', '🎶', '🎵', '🎼', '⭐', '🌟', '🔥', '👏', '🙌', '💜', '💙', '🏆', '🎉', '😎', '🤩', '💯', '❄️', '🪶'];
+  var BANDS = ['8th Grade Band', '7th Grade Band', '6th Grade Intermediate Band', '6th Grade Beginning Band'];
+  var CATEGORIES = {
+    person: { label: 'A person', tag: 'Person', placeholder: 'Their name (like "Ava M.")' },
+    section: { label: 'A section or instrument', tag: 'Section', placeholder: 'Like "the trumpets" or "low brass"' },
+    band: { label: 'A whole band', tag: 'Band', placeholder: '' },
+    narrator: { label: 'A narrator', tag: 'Narrator', placeholder: 'The narrator\'s name' },
+    other: { label: 'Someone else', tag: 'Shoutout', placeholder: 'Stage crew, parents, a teacher...' }
+  };
+  var DRAW_W = 600, DRAW_H = 400;
+
+  // ---- API ----
+  function apiUrl() {
+    var q = new URLSearchParams(location.search).get('api');
+    if (q && /^(https:\/\/script\.google\.com\/|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(q)) return q;
+    return (window.SHOUTOUT_CONFIG && window.SHOUTOUT_CONFIG.api) || '';
+  }
+  function apiReady() { var u = apiUrl(); return !!u && u.indexOf('PASTE_') < 0; }
+
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  function request(doFetch, tries) {
+    tries = tries || 2;
+    return withTimeout(doFetch(), 30000).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).catch(function (err) {
+      if (tries > 1) return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return request(doFetch, tries - 1); });
+      throw err;
+    });
+  }
+
+  function apiGet(params) {
+    var url = apiUrl() + (apiUrl().indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params).toString() + '&_=' + Date.now();
+    return request(function () { return fetch(url, { method: 'GET', cache: 'no-store' }); });
+  }
+
+  function apiPost(body, tries) {
+    return request(function () {
+      return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    }, tries);
+  }
+
+  // ---- Small helpers ----
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'class') n.className = attrs[k];
+      else if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'style') n.setAttribute('style', attrs[k]);
+      else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    });
+    (children || []).forEach(function (c) { if (c != null) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  function hashNum(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+
+  // ---- Drawing (stroke JSON -> SVG) ----
+  function parseDrawing(d) {
+    if (!d) return null;
+    try {
+      var o = typeof d === 'string' ? JSON.parse(d) : d;
+      return o && Array.isArray(o.s) && o.s.length ? o : null;
+    } catch (e) { return null; }
+  }
+
+  function strokePath(pts) {
+    if (pts.length === 2) return 'M' + pts[0] + ' ' + pts[1] + 'l0.01 0';
+    if (pts.length === 4) return 'M' + pts[0] + ' ' + pts[1] + 'L' + pts[2] + ' ' + pts[3];
+    var d = 'M' + pts[0] + ' ' + pts[1];
+    for (var i = 2; i < pts.length - 2; i += 2) {
+      var mx = (pts[i] + pts[i + 2]) / 2, my = (pts[i + 1] + pts[i + 3]) / 2;
+      d += 'Q' + pts[i] + ' ' + pts[i + 1] + ' ' + mx + ' ' + my;
+    }
+    d += 'L' + pts[pts.length - 2] + ' ' + pts[pts.length - 1];
+    return d;
+  }
+
+  function drawingSvg(d) {
+    var o = parseDrawing(d);
+    if (!o) return null;
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + DRAW_W + ' ' + DRAW_H);
+    svg.setAttribute('class', 'card-drawing');
+    svg.setAttribute('aria-label', 'Drawing');
+    o.s.forEach(function (st) {
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', strokePath(st[2]));
+      p.setAttribute('stroke', DRAW_COLORS[st[0]] || '#1A1A1A');
+      p.setAttribute('stroke-width', st[1]);
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke-linecap', 'round');
+      p.setAttribute('stroke-linejoin', 'round');
+      svg.appendChild(p);
+    });
+    return svg;
+  }
+
+  // ---- Card renderer (used by student preview, wall and director page) ----
+  function renderCard(c, opts) {
+    opts = opts || {};
+    var card = CARD_COLORS[c.card] ? c.card : 'yellow';
+    var ink = INK_COLORS[c.ink] ? c.ink : 'black';
+    var font = FONTS[c.font] ? c.font : 'hand';
+    var tilt = opts.noTilt ? 0 : ((hashNum(c.id || c.message || 'x') % 7) - 3) * 0.6;
+    var len = (c.message || '').length;
+    var sizeClass = len < 60 ? 'msg-l' : len < 140 ? 'msg-m' : 'msg-s';
+    var cat = CATEGORIES[c.category] || CATEGORIES.other;
+
+    var stickers = (c.stickers || []).length ? el('div', { class: 'card-stickers', 'aria-hidden': 'true' }, (c.stickers || []).map(function (s) { return el('span', { text: s }); })) : null;
+    var art = el('article', {
+      class: 'card ' + sizeClass,
+      style: '--card:' + CARD_COLORS[card].hex + ';--ink:' + INK_COLORS[ink].hex + ';--font:' + FONTS[font].css + ';--tilt:' + tilt + 'deg'
+    }, [
+      stickers,
+      el('div', { class: 'card-tag', text: cat.tag }),
+      el('div', { class: 'card-to' }, [el('span', { class: 'card-to-label', text: 'Shoutout to ' }), el('strong', { text: c.to || '…' })]),
+      el('p', { class: 'card-msg', text: c.message || '' }),
+      drawingSvg(c.drawing),
+      el('div', { class: 'card-from', text: '— ' + (c.from || '…') + (c.fromBand ? ' · ' + c.fromBand : '') })
+    ]);
+    if (c.id) art.dataset.id = c.id;
+    return art;
+  }
+
+  // ---- Theme ----
+  function initTheme(defaultTheme) {
+    var saved = null;
+    try { saved = localStorage.getItem('sw-theme'); } catch (e) { /* storage blocked */ }
+    var theme = saved || defaultTheme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', theme);
+    var btn = document.getElementById('themeToggle');
+    function label() { btn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️ Light' : '🌙 Dark'; }
+    if (btn) {
+      label();
+      btn.addEventListener('click', function () {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('sw-theme', next); } catch (e) { /* ignore */ }
+        label();
+      });
+    }
+  }
+
+  function store(key, val) {
+    try {
+      if (val === undefined) { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+      if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) { return null; }
+  }
+
+  function toast(msg, kind) {
+    var t = document.getElementById('toast');
+    if (!t) { t = el('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
+    t.textContent = msg;
+    t.className = 'show ' + (kind || '');
+    clearTimeout(t._h);
+    t._h = setTimeout(function () { t.className = ''; }, 3500);
+  }
+
+  window.SW = {
+    CARD_COLORS: CARD_COLORS, INK_COLORS: INK_COLORS, DRAW_COLORS: DRAW_COLORS, DRAW_SIZES: DRAW_SIZES, FONTS: FONTS,
+    STICKERS: STICKERS, BANDS: BANDS, CATEGORIES: CATEGORIES, DRAW_W: DRAW_W, DRAW_H: DRAW_H,
+    apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost,
+    el: el, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
+  };
+})();
