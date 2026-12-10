@@ -159,7 +159,13 @@
           card.classList.add('new');
           setTimeout(function () { card.classList.remove('new'); }, 10000);
         }
-        grid.appendChild(card);
+        // Each note sits in its own slot with room above it for the tape and stickers, so nothing
+        // pokes into the column before it (some viewboard browsers draw that overhang at the bottom
+        // of the previous column, which looks like chopped-off notes).
+        var slot = document.createElement('div');
+        slot.className = 'card-slot';
+        slot.appendChild(card);
+        grid.appendChild(slot);
       });
     } else {
       $('gridView').classList.add('hidden');
@@ -199,7 +205,15 @@
   $('zoomView').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeZoom(); });
 
-  function afterRender() { if (state.fit) requestAnimationFrame(fitNow); syncButtons(); }
+  function afterRender() {
+    if (state.fit) {
+      requestAnimationFrame(fitNow);
+      // Measure again once new notes have finished appearing and fonts/drawings have settled
+      clearTimeout(state.refitTimer);
+      state.refitTimer = setTimeout(fitNow, 1200);
+    }
+    syncButtons();
+  }
 
   function showSpot() {
     var list = visible(), spot = $('spotView');

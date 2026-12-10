@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 — Dec 10, 2026
+- Fix: in Fit all, tiny slivers could show at the bottom of columns (mostly right after approving new shoutouts). They were the tape/stickers of notes, not missing notes. Each note now has its own space, new notes fade in instead of growing in Fit all, and the wall re-fits once they settle.
+- Fit all leaves room for the ☰ Controls button in full screen.
+
 ## 1.4.0 — Dec 10, 2026
 - Tap any note on the wall to see it big in the middle of the screen. Tap it again (or ✕ Close) to go back. Auto-scroll pauses while a note is open.
 

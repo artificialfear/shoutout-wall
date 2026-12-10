@@ -26,6 +26,7 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Full screen: `body.is-fs` hides the top bar (fullscreenchange), F key toggles, fallback if requestFullscreen is refused.
 - Full-screen control bar (`#fsBar`, buttons proxy-click the top-bar buttons via `data-proxy`) shows on any pointerdown for 6 s; `#fsHandle` is always visible. Touch viewboards have no Esc/hover — don't rely on either.
 - Fit all (`body.fit-all`): binary-searches `--wall-scale` until the grid fits the viewport; re-fits after each render, resize and full-screen change. Doesn't save to localStorage; A−/A+, Auto-scroll and Spotlight turn it off.
+- Wall cards are wrapped in `.card-slot` (padding-top holds the tape/stickers) — some viewboard browsers draw overhang above a column-top note at the bottom of the previous column. In Fit all, new notes use a fade (no scale >1) and the wall re-fits 1.2 s after each render.
 - Run `python3 tools/version.py` before committing (content-hash `?v=` on assets).
 
 ## School Chromebook transport (Dec 10, 2026)
