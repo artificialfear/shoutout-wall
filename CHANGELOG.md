@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0 — Dec 10, 2026
+- Tap any note on the wall to see it big in the middle of the screen. Tap it again (or ✕ Close) to go back. Auto-scroll pauses while a note is open.
+
 ## 1.3.0 — Dec 10, 2026
 - Full screen works on touch viewboards: tap anywhere (or ☰ Controls) to show a control bar with Exit full screen, Fit all, Auto-scroll, Spotlight, A−/A+ and QR. It hides itself after a few seconds.
 - New **Fit all** mode shrinks every shoutout so the whole wall fits on one screen, and re-fits as new shoutouts arrive.

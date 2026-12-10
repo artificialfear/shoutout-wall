@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raven Band Shoutout Wall</title>
-<link rel="stylesheet" href="assets/app.css?v=81132d36">
+<link rel="stylesheet" href="assets/app.css?v=37188ed6">
 </head>
 <body class="wall-body">
 <header class="topbar wall-bar">
@@ -26,6 +26,11 @@
 <div id="setupWarn" class="setup-warn hidden">This app isn't connected yet. Paste the web app URL into config.js.</div>
 <div id="previewBanner" class="setup-warn hidden">Director preview: students can't see the wall on their devices until you reveal it. <button class="btn small" id="endPreview" type="button">End preview</button></div>
 
+<!-- Tap a note to see it big -->
+<div class="zoom-view hidden" id="zoomView" role="dialog" aria-modal="true" aria-label="Shoutout">
+  <div class="zoom-card" id="zoomCard"></div>
+  <button class="zoom-close" id="zoomClose" type="button">✕ Close</button>
+</div>
 <!-- Full-screen controls: tap anywhere to show them (touch viewboards have no Esc key or hover) -->
 <button class="fs-handle" id="fsHandle" type="button" aria-label="Show controls">☰ Controls</button>
 <div class="fs-bar" id="fsBar" role="toolbar" aria-label="Wall controls">
@@ -79,6 +84,6 @@
 <script src="config.js?v=72ac0bf3"></script>
 <script src="assets/qrcode.js?v=e84be42f"></script>
 <script src="assets/common.js?v=78edf2eb"></script>
-<script src="assets/wall.js?v=90113722"></script>
+<script src="assets/wall.js?v=cb933f4d"></script>
 </body>
 </html>

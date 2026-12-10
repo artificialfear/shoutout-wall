@@ -206,7 +206,18 @@ try:
         check(fits, 'Fit all: every shoutout fits on one screen (no scrolling)')
         wall.wait_for_timeout(6500)
         wall.screenshot(path=os.path.join(SHOTS, '12-wall-fit-all.png'))
-        wall.mouse.click(700, 600); wall.wait_for_timeout(300)
+        # Tap a note to see it big, tap again to close
+        wall.locator('#gridView .card', has_text='Riley P.').click()
+        wall.wait_for_timeout(500)
+        check(wall.locator('#zoomView:not(.hidden) .card').count() == 1, 'tapping a note opens it big')
+        zb = wall.locator('#zoomView .card').bounding_box()
+        check(zb['height'] <= 1080 and zb['width'] > 800, f"big note fits the screen ({int(zb['width'])}x{int(zb['height'])})")
+        wall.screenshot(path=os.path.join(SHOTS, '13-wall-zoom.png'))
+        wall.locator('#zoomView .card').click()
+        wall.wait_for_timeout(300)
+        check(wall.locator('#zoomView.hidden').count() == 1, 'tapping again closes it')
+        wall.wait_for_timeout(6500)
+        wall.click('#fsHandle'); wall.wait_for_timeout(400)  # ☰ Controls brings the bar back
         wall.click('#fsExit'); wall.wait_for_timeout(500)
         check(not wall.evaluate("document.body.classList.contains('is-fs')"), 'Exit button leaves full screen')
 

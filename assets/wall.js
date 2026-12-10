@@ -154,6 +154,7 @@
       // Newest first, so live shoutouts pop in at the top
       list.slice().reverse().forEach(function (c) {
         var card = SW.renderCard(c);
+        card.addEventListener('click', function (e) { e.stopPropagation(); openZoom(c); });
         if (fresh.indexOf(c.id) >= 0) {
           card.classList.add('new');
           setTimeout(function () { card.classList.remove('new'); }, 10000);
@@ -168,6 +169,35 @@
     }
     afterRender();
   }
+
+  // ---------- Tap a note to see it big ----------
+  var zoomWasScrolling = false;
+  function openZoom(c) {
+    var box = $('zoomCard');
+    box.innerHTML = '';
+    var card = SW.renderCard(c, { noTilt: true });
+    box.appendChild(card);
+    $('zoomView').classList.remove('hidden');
+    setTimeout(function () { document.body.classList.remove('show-bar'); }, 0);
+    zoomWasScrolling = state.scrolling;
+    if (state.scrolling) stopScroll();
+    // Biggest size that still fits on the screen
+    var scale = Math.min(2.4, window.innerWidth / 560, window.innerHeight / 380);
+    for (var i = 0; i < 12; i++) {
+      card.style.setProperty('--scale', scale.toFixed(2));
+      if (card.offsetHeight <= window.innerHeight * 0.88 || scale < 0.9) break;
+      scale *= 0.88;
+    }
+  }
+  function closeZoom() {
+    if ($('zoomView').classList.contains('hidden')) return;
+    $('zoomView').classList.add('hidden');
+    $('zoomCard').innerHTML = '';
+    if (zoomWasScrolling) $('scrollBtn').click();
+  }
+  $('zoomView').addEventListener('click', function (e) { e.stopPropagation(); closeZoom(); });
+  $('zoomView').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeZoom(); });
 
   function afterRender() { if (state.fit) requestAnimationFrame(fitNow); syncButtons(); }
 
