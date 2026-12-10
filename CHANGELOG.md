@@ -1,11 +1,5 @@
 # Changelog
 
-## 1.7.0 — Dec 10, 2026
-- Much faster wall with lots of shoutouts. Notes are drawn once and then only moved or resized, so switching between Wall, Fit all, Spotlight and A−/A+ no longer rebuilds 140+ notes (Fit all went from ~1.7 s to ~0.05 s in testing on a slowed-down computer).
-- The 10-second check for new shoutouts now downloads nothing when nothing has changed.
-- Spotlight opens over the wall instead of replacing it, so going back to the wall is instant.
-- The director page only redraws when something changed.
-
 ## 1.6.0 — Dec 10, 2026
 - About 3× more room for drawings: drawings are now saved in a compact format (same look, same limit bar, it just fills much more slowly). Up to 800 separate lines (was 300). Drawings already on the wall still work.
 

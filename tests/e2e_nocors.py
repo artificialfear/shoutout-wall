@@ -53,7 +53,7 @@ try:
         wall.on('pageerror', lambda e: errors.append(str(e)))
         wall.goto(BASE + 'wall.html?api=' + API)
         wall.wait_for_selector('#gridView .card', timeout=40000)
-        check(wall.locator('#gridView .card:visible').count() == 1, 'wall shows approved shoutout with fetch blocked')
+        check(wall.locator('#gridView .card').count() == 1, 'wall shows approved shoutout with fetch blocked')
         check(not errors, 'no JS errors: ' + '; '.join(errors))
         browser.close()
 finally:
