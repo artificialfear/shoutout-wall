@@ -133,9 +133,9 @@ textarea.input { min-height: 120px; resize: vertical; }
   box-shadow: var(--shadow); transform: rotate(var(--tilt)); font-size: calc(18px * var(--scale));
   overflow-wrap: anywhere; break-inside: avoid;
 }
-.card::before { /* tape */
-  content: ''; position: absolute; top: -10px; left: 50%; width: 70px; height: 22px; transform: translateX(-50%) rotate(-2deg);
-  background: rgba(255, 255, 255, .55); box-shadow: 0 1px 2px rgba(0,0,0,.15); border-radius: 2px;
+.card::before { /* tape — scales with the note, so it shrinks in Fit all */
+  content: ''; position: absolute; top: calc(-10px * var(--scale)); left: 50%; width: calc(70px * var(--scale)); height: calc(22px * var(--scale));
+  transform: translateX(-50%) rotate(-2deg); background: rgba(255, 255, 255, .55); box-shadow: 0 1px 2px rgba(0,0,0,.15); border-radius: 2px;
 }
 .card-tag {
   display: inline-block; font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: .62em; font-weight: 800;
@@ -165,7 +165,7 @@ textarea.input { min-height: 120px; resize: vertical; }
 .wall-grid .card-slot { display: inline-block; width: 100%; break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid;
   padding-top: calc(12px + 18px * var(--wall-scale, 1)); margin: 0 0 calc(10px * var(--wall-scale, 1)); vertical-align: top; }
 .wall-grid .card { margin: 0; display: block; width: 100%; --scale: var(--wall-scale, 1); }
-.wall-grid .card::before { top: -10px; }
+.wall-grid .card::before { top: calc(-10px * var(--scale)); }
 .wall-empty { text-align: center; padding: 80px 20px; font-size: 22px; color: var(--muted); }
 .wall-closed { max-width: 760px; margin: 8vh auto; text-align: center; background: var(--panel); border-radius: 24px; padding: 40px 28px; box-shadow: var(--shadow); }
 .wall-closed h1 { font-size: 40px; margin: 6px 0; }

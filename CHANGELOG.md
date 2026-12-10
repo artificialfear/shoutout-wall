@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1 — Dec 10, 2026
+- The tape on each note now shrinks and grows with the note, so it isn't oversized in Fit all.
+
 ## 1.8.0 — Dec 10, 2026
 - Faster wall with lots of shoutouts (from the tested beta): notes are built once and kept, Spotlight opens over the wall, Fit all finds its size in a few steps, and the 10-second check downloads nothing when nothing changed. Same layout as before.
 
