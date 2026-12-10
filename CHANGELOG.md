@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1 — Dec 10, 2026
+- Went back to the 1.6.0 wall. The 1.7.0 speed changes made auto-scroll janky and Fit all miss notes on the viewboard.
+
 ## 1.6.0 — Dec 10, 2026
 - About 3× more room for drawings: drawings are now saved in a compact format (same look, same limit bar, it just fills much more slowly). Up to 800 separate lines (was 300). Drawings already on the wall still work.
 

@@ -49,6 +49,11 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Apps Script project: "Shoutout Wall Backend" (bound) — deployment "Shoutout Wall v1", Execute as Me, Anyone. URL is in config.js. Update by editing that deployment to a new version, never a new deployment.
 - Director key lives in Script Properties (Sheet menu → Shoutout Wall → Show director key). Not stored in the repo.
 
+## Reverted: v1.7 "faster wall" (Dec 10, 2026)
+- Tried a JS-masonry wall (notes built once, positioned with transforms, scaled container, content-visibility, ResizeObserver). Fast in headless Chromium, but on the real viewboard Mat found auto-scroll very janky and Fit all not showing every note. Reverted to the 1.6.0 wall the same day. Don't re-ship that approach without testing on the actual ViewSonic viewboard browser first.
+- Likely culprits on the viewboard: content-visibility:auto on scaled/transformed content (re-render during scroll), scaling a 145-note layer with transform (re-rasterizing), and the viewboard's older browser measuring heights differently.
+- The backend "rev" check (WALL_REV / unchanged) is still in Code.gs (deployment v6) and is harmless: the 1.6.0 wall doesn't send rev.
+
 ## Open items
 - Confirm student Chromebooks can reach script.google.com / script.googleusercontent.com on the school network (the reflection form works, but Apps Script web apps haven't been tested on student devices).
 - First wall is created by setup as "Winterlude Shoutouts".
