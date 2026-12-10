@@ -1,4 +1,12 @@
-/* The Shoutout Wall: viewboard grid / spotlight, and students' devices */
+/* The Shoutout Wall (promoted from the beta/ test version, Dec 10, 2026).
+ * Same layout as the live wall (CSS columns, which works on the viewboard). Speed changes only:
+ *  - Notes are built once and kept. Mode switches, search and live updates no longer throw away and
+ *    rebuild every note; new notes are added at the top, hidden ones removed, search just hides/shows.
+ *  - Spotlight is an overlay on top of the wall, so the wall isn't touched when switching.
+ *  - Fit all needs ~3-5 measurements instead of ~10, and only re-fits when notes were added/removed.
+ *  - The 10-second check sends the version it last saw; if nothing changed, nothing is downloaded.
+ *  - No content-visibility, no transform-scaling of the whole wall (those broke 1.7.0 on the viewboard).
+ */
 (function () {
   'use strict';
   var SW = window.SW, $ = function (id) { return document.getElementById(id); };
@@ -8,7 +16,8 @@
   var wallId = params.get('wall') || '';
   var state = {
     cards: [], ids: {}, mode: 'grid', query: '', scale: Number(SW.store('sw-wall-scale')) || 1,
-    spotIndex: 0, playing: true, spotTimer: null, scrolling: false, preview: false, loadedOnce: false
+    spotIndex: 0, playing: true, spotTimer: null, scrolling: false, preview: false, loadedOnce: false,
+    slots: {}, rev: ''
   };
 
   function directorKey() {
@@ -23,8 +32,9 @@
   applyScale();
 
   // ---------- QR code for the student link ----------
+  function appDir() { return SW.siteDir().replace(/beta\/$/, ''); }
   function studentUrl() {
-    var u = location.origin + SW.siteDir();
+    var u = location.origin + appDir();
     var api = params.get('api');
     return api ? u + '?api=' + encodeURIComponent(api) : u;
   }
@@ -39,7 +49,7 @@
     var svg = qrSvg(studentUrl());
     $('qrBig').innerHTML = svg;
     $('qrSmall').innerHTML = svg;
-    $('qrUrl').textContent = location.host + SW.siteDir();
+    $('qrUrl').textContent = location.host + appDir();
   })();
   state.qrHidden = false;
   state.wallOpen = false;
@@ -60,13 +70,16 @@
       return;
     }
     var key = directorKey();
-    var req = key ? SW.apiPost({ action: 'adminPreview', key: key, wall: wallId }) : SW.apiGet({ action: 'wall', wall: wallId });
+    var req = key ? SW.apiPost({ action: 'adminPreview', key: key, wall: wallId, rev: state.rev })
+      : SW.apiGet({ action: 'wall', wall: wallId, rev: state.rev });
     req.then(function (res) {
       if (key && res && res.auth === false) {
         try { sessionStorage.removeItem('sw-key'); } catch (e) { /* ignore */ }
+        state.rev = '';
         return load();
       }
-      if (!res || !res.ok) { $('loading').textContent = (res && res.error) || 'Couldn\'t load the wall.'; return; }
+      if (!res || !res.ok) { if (!state.loadedOnce) $('loading').textContent = (res && res.error) || 'Couldn\'t load the wall.'; return; }
+      if (res.unchanged) return; // nothing approved/hidden/edited since last check
       handle(res);
     }).catch(function () {
       if (!state.loadedOnce) $('loading').textContent = 'Couldn\'t reach the wall. Check the internet; it will keep trying.';
@@ -75,6 +88,7 @@
 
   function handle(res) {
     state.loadedOnce = true;
+    if (res.rev) state.rev = res.rev;
     $('loading').classList.add('hidden');
     var w = res.wall || {};
     if (!wallId && w.id) wallId = w.id;
@@ -94,7 +108,7 @@
       $('closedTitle').textContent = w.title ? w.title : 'The wall is being built!';
       $('closedText').textContent = 'The wall is being built! Shoutouts will appear here when Mr. Graham reveals it.';
       $('sendLink').classList.toggle('hidden', !w.open);
-      $('sendUrl').textContent = location.host + SW.siteDir();
+      $('sendUrl').textContent = location.host + appDir();
       showQr();
       return;
     }
@@ -104,14 +118,21 @@
 
     var firstLoad = !state.cardsLoaded;
     var fresh = [];
+    var edited = [];
     res.cards.forEach(function (c) {
-      if (!state.ids[c.id]) { state.ids[c.id] = true; state.cards.push(c); fresh.push(c.id); }
+      if (!state.ids[c.id]) { state.ids[c.id] = true; state.cards.push(c); fresh.push(c.id); return; }
+      var i = -1;
+      for (var k = 0; k < state.cards.length; k++) if (state.cards[k].id === c.id) { i = k; break; }
+      var o = state.cards[i];
+      if (o && (o.message !== c.message || o.to !== c.to || o.from !== c.from || o.drawing !== c.drawing)) {
+        state.cards[i] = c; edited.push(c.id); dropSlot(c.id);
+      }
     });
     // Drop cards that were hidden after approval
     var keep = {}, before = state.cards.length;
     res.cards.forEach(function (c) { keep[c.id] = true; });
-    state.cards = state.cards.filter(function (c) { if (!keep[c.id]) { delete state.ids[c.id]; return false; } return true; });
-    var removed = before - state.cards.length;
+    state.cards = state.cards.filter(function (c) { if (!keep[c.id]) { delete state.ids[c.id]; dropSlot(c.id); return false; } return true; });
+    var removed = before - state.cards.length + edited.length;
     $('count').textContent = state.cards.length + ' shoutout' + (state.cards.length === 1 ? '' : 's');
     var viewShown = !$('gridView').classList.contains('hidden') || !$('spotView').classList.contains('hidden') || !$('emptyView').classList.contains('hidden');
     if (!firstLoad && viewShown && fresh.length === 0 && removed === 0) return; // nothing new: don't redraw
@@ -135,45 +156,74 @@
 
   function visible() { return state.cards.filter(matches); }
 
+  function dropSlot(id) {
+    var sl = state.slots[id];
+    if (sl) { sl.remove(); delete state.slots[id]; }
+  }
+
+  function makeSlot(c) {
+    var card = SW.renderCard(c);
+    card.addEventListener('click', function (e) { e.stopPropagation(); openZoom(c); });
+    // Each note sits in its own slot with room above it for the tape and stickers, so nothing
+    // pokes into the column before it.
+    var slot = document.createElement('div');
+    slot.className = 'card-slot';
+    slot.appendChild(card);
+    slot._card = card;
+    state.slots[c.id] = slot;
+    return slot;
+  }
+
+  // Build each note once. New notes go in at the top (newest first); search only hides/shows.
   function render(fresh) {
     fresh = fresh || [];
-    var list = visible();
-    $('emptyView').classList.toggle('hidden', list.length > 0 || state.cards.length === 0);
-    if (state.cards.length === 0) {
-      $('emptyView').textContent = 'No shoutouts on this wall yet.';
-      $('emptyView').classList.remove('hidden');
-    } else {
-      $('emptyView').textContent = 'No shoutouts match "' + state.query + '".';
+    var grid = $('gridView');
+    var newest = state.cards.slice().reverse();
+    var missing = newest.filter(function (c) { return !state.slots[c.id]; });
+    if (missing.length) {
+      if (!grid.firstChild || missing.length === newest.length) {
+        // first build (or everything new): one batch, in order
+        var frag = document.createDocumentFragment();
+        newest.forEach(function (c) { frag.appendChild(state.slots[c.id] || makeSlot(c)); });
+        grid.appendChild(frag);
+      } else {
+        // put each missing note right before the next-older note that already exists
+        newest.forEach(function (c, i) {
+          if (state.slots[c.id] && state.slots[c.id].parentNode === grid) return;
+          var slot = state.slots[c.id] || makeSlot(c);
+          var after = null;
+          for (var j = i + 1; j < newest.length; j++) {
+            var sj = state.slots[newest[j].id];
+            if (sj && sj.parentNode === grid) { after = sj; break; }
+          }
+          grid.insertBefore(slot, after);
+        });
+      }
     }
-    if (state.mode === 'grid') {
-      $('gridView').classList.remove('hidden');
-      $('spotView').classList.add('hidden');
-      $('spotNav').classList.add('hidden');
-      var grid = $('gridView');
-      grid.innerHTML = '';
-      // Newest first, so live shoutouts pop in at the top
-      list.slice().reverse().forEach(function (c) {
-        var card = SW.renderCard(c);
-        card.addEventListener('click', function (e) { e.stopPropagation(); openZoom(c); });
-        if (fresh.indexOf(c.id) >= 0) {
-          card.classList.add('new');
-          setTimeout(function () { card.classList.remove('new'); }, 10000);
-        }
-        // Each note sits in its own slot with room above it for the tape and stickers, so nothing
-        // pokes into the column before it (some viewboard browsers draw that overhang at the bottom
-        // of the previous column, which looks like chopped-off notes).
-        var slot = document.createElement('div');
-        slot.className = 'card-slot';
-        slot.appendChild(card);
-        grid.appendChild(slot);
-      });
-    } else {
-      $('gridView').classList.add('hidden');
-      $('spotView').classList.remove('hidden');
-      $('spotNav').classList.toggle('hidden', list.length === 0);
-      showSpot();
-    }
-    afterRender();
+    fresh.forEach(function (id) {
+      var sl = state.slots[id];
+      if (!sl) return;
+      sl._card.classList.add('new');
+      setTimeout(function () { sl._card.classList.remove('new'); }, 10000);
+    });
+    applySearch();
+    if (state.mode === 'spot') showSpot();
+    afterRender(fresh.length > 0 || missing.length > 0);
+  }
+
+  function applySearch() {
+    var shown = 0;
+    state.cards.forEach(function (c) {
+      var sl = state.slots[c.id];
+      if (!sl) return;
+      var on = matches(c);
+      if (on) shown++;
+      var want = on ? '' : 'none';
+      if (sl.style.display !== want) sl.style.display = want;
+    });
+    $('gridView').classList.remove('hidden');
+    $('emptyView').classList.toggle('hidden', shown > 0);
+    $('emptyView').textContent = state.cards.length === 0 ? 'No shoutouts on this wall yet.' : 'No shoutouts match "' + state.query + '".';
   }
 
   // ---------- Tap a note to see it big ----------
@@ -205,8 +255,8 @@
   $('zoomView').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeZoom(); });
 
-  function afterRender() {
-    if (state.fit) {
+  function afterRender(changed) {
+    if (state.fit && changed !== false) {
       requestAnimationFrame(fitNow);
       // Measure again once new notes have finished appearing and fonts/drawings have settled
       clearTimeout(state.refitTimer);
@@ -218,12 +268,13 @@
   function showSpot() {
     var list = visible(), spot = $('spotView');
     spot.innerHTML = '';
+    clearTimeout(state.spotTimer);
+    $('spotNav').classList.toggle('hidden', list.length === 0);
     if (!list.length) return;
     if (state.spotIndex >= list.length) state.spotIndex = 0;
     if (state.spotIndex < 0) state.spotIndex = list.length - 1;
     spot.appendChild(SW.renderCard(list[state.spotIndex], { noTilt: true }));
     $('spotPos').textContent = (state.spotIndex + 1) + ' / ' + list.length;
-    clearTimeout(state.spotTimer);
     if (state.playing) {
       var c = list[state.spotIndex];
       var ms = 7000 + Math.min(6000, (c.message || '').length * 30) + (c.drawing ? 2000 : 0);
@@ -232,15 +283,32 @@
   }
 
   // ---------- Controls ----------
-  $('search').addEventListener('input', function () { state.query = this.value.trim(); state.spotIndex = 0; render(); });
+  var searchTimer;
+  $('search').addEventListener('input', function () {
+    var v = this.value.trim();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      state.query = v; state.spotIndex = 0;
+      applySearch();
+      if (state.mode === 'spot') showSpot();
+      afterRender(true);
+    }, 200);
+  });
   $('modeBtn').addEventListener('click', function () {
     state.mode = state.mode === 'grid' ? 'spot' : 'grid';
     this.textContent = state.mode === 'grid' ? '🔦 Spotlight' : '🧱 Wall';
     $('scrollBtn').classList.toggle('hidden', state.mode !== 'grid');
-    if (state.mode !== 'grid') { stopScroll(); stopFit(); }
     clearTimeout(state.spotTimer);
-    window.scrollTo(0, 0);
-    render();
+    if (state.mode === 'spot') {
+      stopScroll(); stopFit();
+      $('spotView').classList.remove('hidden');
+      showSpot();
+    } else {
+      $('spotView').classList.add('hidden');
+      $('spotNav').classList.add('hidden');
+      $('spotView').innerHTML = '';
+    }
+    syncButtons();
   });
   $('prevBtn').addEventListener('click', function () { state.spotIndex--; showSpot(); });
   $('nextBtn').addEventListener('click', function () { state.spotIndex++; showSpot(); });
@@ -255,24 +323,34 @@
   // ---------- Fit all: shrink every card so the whole wall fits on one screen ----------
   state.fit = false;
   state.savedScale = state.scale;
+  // Fit all with a few smart guesses instead of ~10 blind tries. Each try = one full layout, which is
+  // the expensive part on the viewboard. Text area grows with scale², so height ≈ k·scale².
   function fitNow() {
     if (!state.fit || state.mode !== 'grid') return;
     var grid = $('gridView');
     if (grid.classList.contains('hidden')) return;
     var top = grid.getBoundingClientRect().top + window.scrollY;
     var avail = window.innerHeight - top;
-    var lo = 0.2, hi = 1.8;
-    for (var i = 0; i < 9; i++) {
-      var mid = (lo + hi) / 2;
-      state.scale = mid; applyScale(true);
-      if (grid.scrollHeight <= avail && grid.scrollWidth <= window.innerWidth + 2) lo = mid; else hi = mid;
+    function fits(h) { return h <= avail && grid.scrollWidth <= window.innerWidth + 2; }
+    // Start from what's already on screen: reading its height costs nothing extra.
+    var s = state.scale, h = grid.scrollHeight, layouts = 0;
+    if (fits(h) && h > avail * 0.94) { state.fitScale = s; return; } // already a good fit
+    for (var i = 0; i < 4; i++) {
+      var next = Math.max(0.15, Math.min(1.8, s * Math.sqrt(avail / Math.max(1, h)) * 0.98));
+      if (Math.abs(next - s) / s < 0.025 && fits(h)) break;
+      s = next; state.scale = s; applyScale(true); h = grid.scrollHeight; layouts++;
+      if (fits(h) && h > avail * 0.94) break;
     }
-    state.scale = lo; applyScale(true);
+    // make sure it really fits (columns can jump), shrinking a little at a time
+    for (var j = 0; j < 6 && !fits(h); j++) { s *= 0.95; state.scale = s; applyScale(true); h = grid.scrollHeight; layouts++; }
+    state.fitScale = s;
+    state.fitLayouts = layouts;
     window.scrollTo(0, 0);
   }
   function startFit() {
     stopScroll();
     if (state.mode !== 'grid') $('modeBtn').click();
+    state.fitScale = 0;
     state.savedScale = state.scale;
     state.fit = true;
     document.body.classList.add('fit-all');
@@ -335,7 +413,8 @@
   });
   $('endPreview').addEventListener('click', function () {
     try { sessionStorage.removeItem('sw-key'); localStorage.removeItem('sw-key'); } catch (e) { /* ignore */ }
-    state.cards = []; state.ids = {};
+    state.cards = []; state.ids = {}; state.rev = '';
+    Object.keys(state.slots).forEach(dropSlot);
     load();
   });
 

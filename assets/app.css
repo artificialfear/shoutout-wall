@@ -141,7 +141,7 @@ textarea.input { min-height: 120px; resize: vertical; }
   display: inline-block; font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: .62em; font-weight: 800;
   text-transform: uppercase; letter-spacing: .08em; padding: .2em .6em; border-radius: 999px; border: 1.5px solid currentColor; opacity: .75;
 }
-.card-stickers { position: absolute; top: -.6em; right: -.35em; display: flex; gap: .05em; font-size: 1.9em; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+.card-stickers { position: absolute; top: -.6em; right: -.35em; display: flex; gap: .05em; font-size: 1.9em; text-shadow: 0 2px 3px rgba(0,0,0,.25); }
 .card-stickers span:nth-child(2) { transform: rotate(12deg) translateY(.15em); }
 .card-stickers span:nth-child(3) { transform: rotate(-10deg) translateY(.05em); }
 .card-to { margin: .45em 0 .25em; font-size: 1.05em; line-height: 1.15; }
@@ -264,3 +264,9 @@ body.fit-all .card.new { animation: fadenew .9s ease; box-shadow: 0 0 0 3px var(
 /* Leave room for the ☰ Controls button so it never covers a note */
 body.is-fs.fit-all .wall-grid { padding-bottom: 70px; }
 body.is-fs.fit-all .wall-grid.has-qr { padding-bottom: 70px; }
+
+/* Spotlight opens over the wall (the wall underneath isn't touched, so going back is instant) */
+.spotlight { position: fixed; left: 0; right: 0; top: 73px; bottom: 0; z-index: 15; overflow: auto; min-height: 0;
+  background: var(--board); background-image: radial-gradient(var(--board-dot) 1.5px, transparent 1.6px); background-size: 16px 16px; }
+body.is-fs .spotlight { top: 0; min-height: 0; }
+.spot-nav { z-index: 16; }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.0 — Dec 10, 2026
+- Faster wall with lots of shoutouts (from the tested beta): notes are built once and kept, Spotlight opens over the wall, Fit all finds its size in a few steps, and the 10-second check downloads nothing when nothing changed. Same layout as before.
+
 ## 1.6.1 — Dec 10, 2026
 - Went back to the 1.6.0 wall. The 1.7.0 speed changes made auto-scroll janky and Fit all miss notes on the viewboard.
 
