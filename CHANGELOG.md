@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.0 — Dec 10, 2026
+- About 3× more room for drawings: drawings are now saved in a compact format (same look, same limit bar, it just fills much more slowly). Up to 800 separate lines (was 300). Drawings already on the wall still work.
+
 ## 1.5.1 — Dec 10, 2026
 - Fix: a student could get stuck zoomed in on their drawing. If an iPad never reported a finger lifting (like sliding off the screen edge), every later touch was treated as a pinch. A new touch now always starts fresh.
 

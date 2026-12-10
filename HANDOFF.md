@@ -14,7 +14,7 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 ## Architecture
 - `apps-script/Code.gs` — `doGet` (config, public wall) / `doPost` (submit, admin*). Sheets: `Shoutouts`, `Walls`. Director key in Script Properties (`DIRECTOR_KEY`), menu to show/change it. 10 wrong keys → 10-minute lockout (CacheService).
 - Text that starts with `= + - @` is stored with a leading apostrophe so it can't become a formula.
-- Drawings are stored as stroke JSON in a 600×400 space (`{"s":[[colorKey,size,[x,y,...]]]}`), ≤40,000 chars (one cell is 50,000 max), colors/sizes from a fixed palette, coordinates clamped. Rendered as SVG so they're sharp on the viewboard.
+- Drawings: 600×400 space, ≤40,000 chars (one cell is 50,000 max), ≤800 strokes, ≤40,000 points, fixed palette, coordinates clamped, rendered as SVG. Stored in compact **v2** `{"v":2,"s":[[colorKey,size,"<points>"]]}`: first x,y as 2 base64url chars each, then per-coordinate deltas (−31..31 = 1 char, else `_`+2 chars) — ~2 chars/point vs ~8. Codec is duplicated in Code.gs (`encodePoints_`/`decodePoints_`) and common.js; keep them identical. Server still accepts the old `{"s":[[c,size,[x,y,...]]]}` and re-stores as v2; old rows already in the sheet render as-is.
 - Flags (just for review, nothing is blocked): word list, same name as sender, all caps, has drawing.
 - Rate limit 12 shoutouts / name / 10 min; duplicate sends within 5 min are ignored.
 - Front end: `assets/common.js` (palettes — must match Code.gs — API, card renderer), `student.js`, `wall.js`, `admin.js`. Fonts (Patrick Hand, Permanent Marker, OFL) bundled in `assets/fonts`. No CDNs.

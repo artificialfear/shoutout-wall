@@ -5,7 +5,7 @@
   SW.initTheme('light');
 
   var DRAW_LIMIT = 38000; // characters of stroke data (server allows 40000)
-  var MAX_STROKES = 300;
+  var MAX_STROKES = 800;
   var STARTERS = ['You sounded amazing on…', 'I loved when you…', 'Great job on your solo in…', 'Your narration was…',
     'Our section sounded better because you…', 'You were so focused during…', 'Thank you for helping me…'];
 
@@ -82,7 +82,7 @@
 
   // ---------- Current shoutout ----------
   function toValue() { return state.category === 'band' ? $('toBand').value : $('to').value.trim(); }
-  function drawingJson() { return state.strokes.length ? JSON.stringify({ s: state.strokes }) : ''; }
+  function drawingJson() { return SW.encodeDrawing(state.strokes); }
 
   function current() {
     return {

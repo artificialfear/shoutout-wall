@@ -41,6 +41,10 @@ try:
         touch('touchEnd', [])
         page.wait_for_timeout(500)
         check(strokes() == 1, 'one finger draws a line')
+        meter = page.evaluate("parseFloat(document.querySelector('#drawMeter i').style.width)")
+        sizes = page.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('sw-draft')).strokes;return [JSON.stringify({s:s}).length, SW.encodeDrawing(s).length]})()")
+        print(f'       (line across the pad: old format {sizes[0]} chars, new {sizes[1]} chars; meter {meter}%)')
+        check(sizes[1] * 2 < sizes[0], 'drawings saved in the compact format')
 
         # 2) one finger starts, then a second finger lands and they pinch apart: no line, zoom in
         touch('touchStart', [(1, X + W * .45, Y + H * .45)])

@@ -117,7 +117,8 @@ test('drawings: valid strokes saved, coordinates clamped, junk rejected', () => 
   const drawing = JSON.stringify({ s: [['red', 8, [10, 10, 50, 60, 900, -5]], ['blue', 4, [100, 100]]] });
   assert.ok(env.post(Object.assign({}, good, { drawing })).ok);
   const saved = JSON.parse(env.sheets.Shoutouts.data[1][12]);
-  assert.deepStrictEqual(saved.s[0][2], [10, 10, 50, 60, 600, 0]);
+  assert.strictEqual(saved.v, 2, 'stored in compact format');
+  assert.deepStrictEqual(Array.from(env.ctx.decodePoints_(saved.s[0][2])), [10, 10, 50, 60, 600, 0]);
   assert.ok(/flagged|has drawing/.test(env.sheets.Shoutouts.data[1][14]));
   assert.strictEqual(env.post(Object.assign({}, good, { message: 'x2 great', drawing: '{"s":[["chartreuse",8,[1,2]]]}' })).ok, false);
   assert.strictEqual(env.post(Object.assign({}, good, { message: 'x3 great', drawing: '<script>' })).ok, false);
@@ -188,6 +189,27 @@ test('public wall cache updates right away after approving/hiding', () => {
   assert.strictEqual(env.get({ action: 'wall' }).cards.length, 1, 'approved shows immediately (cache cleared)');
   env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Hidden' });
   assert.strictEqual(env.get({ action: 'wall' }).cards.length, 0, 'hidden disappears immediately');
+});
+
+test('compact drawings: accepted, about 3x smaller, junk rejected', () => {
+  const { env } = fresh();
+  // a long scribbly stroke like a student coloring something in
+  const pts = []; let x = 300, y = 200;
+  for (let i = 0; i < 3000; i++) { x = Math.max(0, Math.min(600, x + ((i * 7919) % 13) - 6)); y = Math.max(0, Math.min(400, y + ((i * 104729) % 11) - 5)); pts.push(x, y); }
+  const oldFormat = JSON.stringify({ s: [['red', 8, pts]] });
+  const v2 = JSON.stringify({ v: 2, s: [['red', 8, env.ctx.encodePoints_(pts)]] });
+  assert.ok(v2.length * 3 < oldFormat.length, `v2 ${v2.length} chars vs old ${oldFormat.length}`);
+  assert.ok(oldFormat.length > 20000 && v2.length < 8000);
+  assert.ok(env.post(Object.assign({}, good, { drawing: v2 })).ok);
+  const stored = JSON.parse(env.sheets.Shoutouts.data[1][12]);
+  assert.deepStrictEqual(Array.from(env.ctx.decodePoints_(stored.s[0][2])), pts);
+  assert.strictEqual(env.post(Object.assign({}, good, { message: 'bad chars x', drawing: JSON.stringify({ v: 2, s: [['red', 8, 'AA*A']] }) })).ok, false);
+  assert.strictEqual(env.post(Object.assign({}, good, { message: 'too short x', drawing: JSON.stringify({ v: 2, s: [['red', 8, 'AA']] }) })).ok, false);
+  // out-of-range points get clamped
+  const wild = JSON.stringify({ v: 2, s: [['blue', 4, env.ctx.encodePoints_([0, 0, 900, 900])]] });
+  assert.ok(env.post(Object.assign({}, good, { message: 'clamp test', drawing: wild })).ok);
+  const st = JSON.parse(env.sheets.Shoutouts.data[2][12]);
+  assert.deepStrictEqual(Array.from(env.ctx.decodePoints_(st.s[0][2])), [0, 0, 600, 400]);
 });
 
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

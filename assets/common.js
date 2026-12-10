@@ -199,11 +199,36 @@
   }
 
   // ---- Drawing (stroke JSON -> SVG) ----
+  // ---- Compact drawing format (v2) — must match apps-script/Code.gs ----
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  function enc12(n) { return B64.charAt((n >> 6) & 63) + B64.charAt(n & 63); }
+  function encodePoints(pts) {
+    var out = enc12(pts[0]) + enc12(pts[1]);
+    for (var i = 2; i < pts.length; i++) {
+      var d = pts[i] - pts[i - 2];
+      out += (d >= -31 && d <= 31) ? B64.charAt(d + 31) : '_' + enc12(d + 2048);
+    }
+    return out;
+  }
+  function decodePoints(str) {
+    var pos = 0;
+    function c() { var k = B64.indexOf(str.charAt(pos++)); if (k < 0) throw new Error('bad'); return k; }
+    function n12() { return (c() << 6) | c(); }
+    var pts = [n12(), n12()];
+    while (pos < str.length) { var k = c(); pts.push(pts[pts.length - 2] + (k === 63 ? n12() - 2048 : k - 31)); }
+    return pts;
+  }
+  function encodeDrawing(strokes) {
+    if (!strokes || !strokes.length) return '';
+    return JSON.stringify({ v: 2, s: strokes.map(function (st) { return [st[0], st[1], encodePoints(st[2])]; }) });
+  }
+
   function parseDrawing(d) {
     if (!d) return null;
     try {
       var o = typeof d === 'string' ? JSON.parse(d) : d;
-      return o && Array.isArray(o.s) && o.s.length ? o : null;
+      if (!o || !Array.isArray(o.s) || !o.s.length) return null;
+      return { s: o.s.map(function (st) { return [st[0], st[1], typeof st[2] === 'string' ? decodePoints(st[2]) : st[2]]; }) };
     } catch (e) { return null; }
   }
 
@@ -306,6 +331,6 @@
     CARD_COLORS: CARD_COLORS, INK_COLORS: INK_COLORS, DRAW_COLORS: DRAW_COLORS, DRAW_SIZES: DRAW_SIZES, FONTS: FONTS,
     STICKERS: STICKERS, BANDS: BANDS, CATEGORIES: CATEGORIES, DRAW_W: DRAW_W, DRAW_H: DRAW_H,
     siteDir: siteDir, apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost, apiSubmit: apiSubmit,
-    el: el, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
+    el: el, encodeDrawing: encodeDrawing, parseDrawing: parseDrawing, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
   };
 })();

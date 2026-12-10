@@ -37,7 +37,7 @@ var DRAW_SIZES = [4, 8, 16];
 var DRAW_W = 600, DRAW_H = 400;
 var STICKERS = ['🎺', '🎷', '🥁', '🎶', '🎵', '🎼', '⭐', '🌟', '🔥', '👏', '🙌', '💜', '💙', '🏆', '🎉', '😎', '🤩', '💯', '❄️', '🪶'];
 
-var LIMITS = { from: 40, to: 60, msg: 300, drawingChars: 40000, maxStrokes: 300, perNamePer10Min: 12 };
+var LIMITS = { from: 40, to: 60, msg: 300, drawingChars: 40000, maxStrokes: 800, maxPoints: 40000, perNamePer10Min: 12 };
 
 // Words that get a shoutout flagged for a closer look (you approve everything anyway).
 var FLAG_WORDS = ['fuck', 'shit', 'bitch', 'damn', 'hell', 'ass', 'crap', 'dick', 'sexy', 'sex', 'kill', 'die',
@@ -300,7 +300,41 @@ function cleanMessage_(v, max) {
     .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
 
-/** Validates a drawing: {"s":[[colorKey,size,[x,y,x,y,...]], ...]} in a 600x400 space. Returns '' for none. */
+/* ---- Compact drawing format (v2) ----
+ * {"v":2,"s":[[colorKey,size,"<points>"], ...]}
+ * <points>: first x,y as 2 chars each (0..4095), then each move as a pair of deltas.
+ * A delta of -31..31 is 1 char; anything else is "_" + 2 chars. About 2 chars per point
+ * instead of ~8, so students get several times more drawing room in the same space.
+ * Must match assets/common.js.
+ */
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function enc12_(n) { return B64.charAt((n >> 6) & 63) + B64.charAt(n & 63); }
+function encodePoints_(pts) {
+  var out = enc12_(pts[0]) + enc12_(pts[1]);
+  for (var i = 2; i < pts.length; i++) {
+    var d = pts[i] - pts[i - 2];
+    out += (d >= -31 && d <= 31) ? B64.charAt(d + 31) : '_' + enc12_(d + 2048);
+  }
+  return out;
+}
+function decodePoints_(str) {
+  str = String(str);
+  var pos = 0;
+  function c() { var k = B64.indexOf(str.charAt(pos++)); if (k < 0) throw new Error('Drawing could not be read.'); return k; }
+  function n12() { return (c() << 6) | c(); }
+  if (str.length < 4) throw new Error('Drawing could not be read.');
+  var pts = [n12(), n12()];
+  while (pos < str.length) {
+    var k = c();
+    var d = k === 63 ? n12() - 2048 : k - 31;
+    pts.push(pts[pts.length - 2] + d);
+  }
+  if (pts.length % 2) throw new Error('Drawing could not be read.');
+  return pts;
+}
+
+/** Validates a drawing in a 600x400 space. Accepts the compact v2 format or the original
+ *  {"s":[[colorKey,size,[x,y,...]]]} and always stores v2. Returns '' for none. */
 function validateDrawing_(raw) {
   if (raw == null || raw === '') return '';
   var str = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -310,19 +344,23 @@ function validateDrawing_(raw) {
   if (!d || !Array.isArray(d.s)) throw new Error('Drawing could not be read.');
   if (d.s.length === 0) return '';
   if (d.s.length > LIMITS.maxStrokes) throw new Error('Too many lines in the drawing.');
+  var total = 0;
   var strokes = d.s.map(function (st) {
     if (!Array.isArray(st) || st.length !== 3) throw new Error('Drawing could not be read.');
-    var color = String(st[0]), size = Number(st[1]), pts = st[2];
-    if (DRAW_COLORS.indexOf(color) < 0 || DRAW_SIZES.indexOf(size) < 0 || !Array.isArray(pts)) throw new Error('Drawing could not be read.');
-    if (pts.length < 2 || pts.length % 2) throw new Error('Drawing could not be read.');
+    var color = String(st[0]), size = Number(st[1]);
+    if (DRAW_COLORS.indexOf(color) < 0 || DRAW_SIZES.indexOf(size) < 0) throw new Error('Drawing could not be read.');
+    var pts = typeof st[2] === 'string' ? decodePoints_(st[2]) : st[2];
+    if (!Array.isArray(pts) || pts.length < 2 || pts.length % 2) throw new Error('Drawing could not be read.');
+    total += pts.length / 2;
+    if (total > LIMITS.maxPoints) throw new Error('That drawing is too big. Try fewer scribbles.');
     var clean = pts.map(function (n, i) {
       n = Math.round(Number(n));
       if (!isFinite(n)) throw new Error('Drawing could not be read.');
       return Math.max(0, Math.min(i % 2 ? DRAW_H : DRAW_W, n));
     });
-    return [color, size, clean];
+    return [color, size, encodePoints_(clean)];
   });
-  return JSON.stringify({ s: strokes });
+  return JSON.stringify({ v: 2, s: strokes });
 }
 
 function flagsFor_(from, category, to, message, drawing) {
