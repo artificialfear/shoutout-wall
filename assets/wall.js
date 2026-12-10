@@ -102,16 +102,28 @@
     $('controls').classList.remove('hidden');
     showQr();
 
+    var firstLoad = !state.cardsLoaded;
     var fresh = [];
     res.cards.forEach(function (c) {
       if (!state.ids[c.id]) { state.ids[c.id] = true; state.cards.push(c); fresh.push(c.id); }
     });
     // Drop cards that were hidden after approval
-    var keep = {};
+    var keep = {}, before = state.cards.length;
     res.cards.forEach(function (c) { keep[c.id] = true; });
     state.cards = state.cards.filter(function (c) { if (!keep[c.id]) { delete state.ids[c.id]; return false; } return true; });
+    var removed = before - state.cards.length;
     $('count').textContent = state.cards.length + ' shoutout' + (state.cards.length === 1 ? '' : 's');
-    render(fresh);
+    var viewShown = !$('gridView').classList.contains('hidden') || !$('spotView').classList.contains('hidden') || !$('emptyView').classList.contains('hidden');
+    if (!firstLoad && viewShown && fresh.length === 0 && removed === 0) return; // nothing new: don't redraw
+    state.cardsLoaded = true;
+    if (!firstLoad && fresh.length) {
+      SW.toast('✨ ' + (fresh.length === 1 ? 'New shoutout!' : fresh.length + ' new shoutouts!'), 'good');
+      if (state.mode === 'spot') {
+        var idx = visible().map(function (c) { return c.id; }).indexOf(fresh[0]);
+        if (idx >= 0) state.spotIndex = idx;
+      }
+    }
+    render(firstLoad ? [] : fresh);
   }
 
   // ---------- Rendering ----------
@@ -139,9 +151,13 @@
       $('spotNav').classList.add('hidden');
       var grid = $('gridView');
       grid.innerHTML = '';
-      list.forEach(function (c) {
+      // Newest first, so live shoutouts pop in at the top
+      list.slice().reverse().forEach(function (c) {
         var card = SW.renderCard(c);
-        if (fresh.indexOf(c.id) >= 0 && fresh.length < list.length) card.classList.add('new');
+        if (fresh.indexOf(c.id) >= 0) {
+          card.classList.add('new');
+          setTimeout(function () { card.classList.remove('new'); }, 10000);
+        }
         grid.appendChild(card);
       });
     } else {
@@ -188,10 +204,7 @@
   });
   $('smaller').addEventListener('click', function () { state.scale = Math.max(0.7, +(state.scale - 0.15).toFixed(2)); applyScale(); });
   $('bigger').addEventListener('click', function () { state.scale = Math.min(2.2, +(state.scale + 0.15).toFixed(2)); applyScale(); });
-  $('fsBtn').addEventListener('click', function () {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { /* not allowed */ });
-  });
+  $('fsBtn').addEventListener('click', function () { toggleFs(); });
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (state.mode === 'spot') {
@@ -238,6 +251,34 @@
     load();
   });
 
+  // ---------- Full screen (hides the top bar) ----------
+  function toggleFs() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      var p = req.call(el);
+      if (p && p.catch) p.catch(function () { document.body.classList.toggle('is-fs'); });
+    } else {
+      document.body.classList.toggle('is-fs'); // fallback: just hide the bar
+    }
+  }
+  document.addEventListener('fullscreenchange', function () {
+    var on = !!document.fullscreenElement;
+    document.body.classList.toggle('is-fs', on);
+    if (on) SW.toast('Full screen. Press Esc to exit.');
+  });
+  $('fsExit').addEventListener('click', function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else document.body.classList.remove('is-fs');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.key === 'f' || e.key === 'F') toggleFs();
+  });
+
+  // ---------- Live updates ----------
   load();
-  setInterval(load, 30000);
+  (function poll() {
+    setTimeout(function () { if (!document.hidden) load(); poll(); }, 10000 + Math.random() * 3000);
+  })();
 })();

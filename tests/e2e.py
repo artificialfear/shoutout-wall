@@ -170,6 +170,22 @@ try:
         wall.wait_for_timeout(500)
         wall.screenshot(path=os.path.join(SHOTS, '8-wall-light.png'))
 
+        # Live: a new approved shoutout pops onto an open wall without reloading
+        wall.click('#themeToggle')
+        before = wall.locator('#gridView .card').count()
+        page.click('#cats [data-k="person"]'); page.fill('#to', 'Live Test'); page.fill('#message', 'This one should pop in live!')
+        page.click('#send'); page.wait_for_selector('#success:not(.hidden)')
+        admin.click('#refresh'); admin.wait_for_timeout(500)
+        admin.click('.tab[data-tab="Pending"]')
+        admin.locator('.qitem', has_text='Live Test').get_by_role('button', name='✔ Approve').click()
+        wall.wait_for_selector('#gridView .card.new', timeout=20000)
+        check(wall.locator('#gridView .card').count() == before + 1, 'approved shoutout appears live on the wall')
+        check('Live Test' in wall.locator('#gridView .card').first.inner_text(), 'newest shoutout is first on the wall')
+        wall.screenshot(path=os.path.join(SHOTS, '10-wall-live-new.png'))
+        wall.click('#fsBtn'); wall.wait_for_timeout(800)
+        check(wall.evaluate("document.body.classList.contains('is-fs')"), 'full screen hides the top bar')
+        wall.screenshot(path=os.path.join(SHOTS, '11-wall-fullscreen.png'))
+
         # Student device view of the revealed wall (Chromebook)
         dev = browser.new_page(viewport={'width': 1366, 'height': 768})
         dev.goto(BASE + 'wall.html' + API)

@@ -177,4 +177,17 @@ test('new wall becomes active; old wall still viewable by id', () => {
   assert.strictEqual(spring.length, 1);
 });
 
+test('public wall cache updates right away after approving/hiding', () => {
+  const { env, key } = fresh();
+  const wallId = env.get({ action: 'config' }).wall.id;
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, revealed: true });
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 0);
+  const a = env.post(good);
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 0, 'pending must not show');
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 1, 'approved shows immediately (cache cleared)');
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Hidden' });
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 0, 'hidden disappears immediately');
+});
+
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

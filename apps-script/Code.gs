@@ -222,13 +222,39 @@ function publicCard_(x) {
     card: x.card, ink: x.ink, font: x.font, stickers: x.stickers, drawing: x.drawing };
 }
 
+// Every open wall/device asks for updates every ~10 seconds, so the public wall is cached briefly.
+var PUBLIC_CACHE_SECONDS = 5;
+
+function clearPublicCache_() {
+  try { CacheService.getScriptCache().remove('pubwall'); } catch (e) { /* ignore */ }
+}
+
 function getPublicWall_(wallId) {
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'pubwall';
+  var cached = cache.get(cacheKey);
+  if (cached) {
+    var all = JSON.parse(cached);
+    var hit = all[wallId || '_active'];
+    if (hit) return hit;
+  }
   var w = wallId ? findWall_(wallId) : activeWall_();
   if (!w) return { ok: false, error: 'No wall found.' };
-  if (!w.revealed) return { ok: true, wall: wallOut_(w), revealed: false, cards: [] };
-  var cards = allShoutouts_().filter(function (x) { return x.wall === w.id && x.status === 'Approved'; })
-    .map(publicCard_);
-  return { ok: true, wall: wallOut_(w), revealed: true, cards: cards };
+  var out;
+  if (!w.revealed) {
+    out = { ok: true, wall: wallOut_(w), revealed: false, cards: [] };
+  } else {
+    var cards = allShoutouts_().filter(function (x) { return x.wall === w.id && x.status === 'Approved'; })
+      .map(publicCard_);
+    out = { ok: true, wall: wallOut_(w), revealed: true, cards: cards };
+  }
+  try {
+    var store = cached ? JSON.parse(cached) : {};
+    store[wallId || '_active'] = out;
+    var str = JSON.stringify(store);
+    if (str.length < 90000) cache.put(cacheKey, str, PUBLIC_CACHE_SECONDS);
+  } catch (e) { /* too big to cache: fine */ }
+  return out;
 }
 
 function clean_(v, max) {
@@ -348,6 +374,7 @@ function checkKey_(key) {
 function admin_(b) {
   var bad = checkKey_(b.key);
   if (bad) return { ok: false, error: bad, auth: false };
+  if (b.action !== 'adminLogin' && b.action !== 'adminWalls' && b.action !== 'adminList' && b.action !== 'adminPreview') clearPublicCache_();
 
   switch (b.action) {
     case 'adminLogin':

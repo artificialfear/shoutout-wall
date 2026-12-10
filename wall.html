@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raven Band Shoutout Wall</title>
-<link rel="stylesheet" href="assets/app.css?v=f950e660">
+<link rel="stylesheet" href="assets/app.css?v=915528a3">
 </head>
 <body class="wall-body">
 <header class="topbar wall-bar">
@@ -18,13 +18,14 @@
     <button class="btn" id="scrollBtn" type="button" title="Slowly scroll the wall">▶ Auto-scroll</button>
     <button class="btn" id="smaller" type="button" aria-label="Smaller cards">A−</button>
     <button class="btn" id="bigger" type="button" aria-label="Bigger cards">A+</button>
-    <button class="btn" id="fsBtn" type="button" title="Full screen">⛶</button>
     <button class="btn" id="themeToggle" type="button">☀️ Light</button>
   </div>
+  <button class="btn primary" id="fsBtn" type="button" title="Full screen (F)">⛶ Full screen</button>
 </header>
 <div id="setupWarn" class="setup-warn hidden">This app isn't connected yet. Paste the web app URL into config.js.</div>
 <div id="previewBanner" class="setup-warn hidden">Director preview: students can't see the wall on their devices until you reveal it. <button class="btn small" id="endPreview" type="button">End preview</button></div>
 
+<button class="fs-exit" id="fsExit" type="button" title="Exit full screen (Esc)">✕ Exit full screen</button>
 <main>
   <div id="loading" class="wall-empty">Loading the wall…</div>
 
@@ -67,6 +68,6 @@
 <script src="config.js?v=72ac0bf3"></script>
 <script src="assets/qrcode.js?v=e84be42f"></script>
 <script src="assets/common.js?v=026ca581"></script>
-<script src="assets/wall.js?v=ff90155f"></script>
+<script src="assets/wall.js?v=09623df6"></script>
 </body>
 </html>

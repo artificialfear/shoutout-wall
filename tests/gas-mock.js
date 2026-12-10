@@ -70,6 +70,7 @@ function makeEnv() {
       getScriptCache: () => ({
         get: (k) => { const e = cache[k]; if (!e || e.exp < Date.now()) return null; return e.v; },
         put: (k, v, ttl) => { cache[k] = { v: String(v), exp: Date.now() + (ttl || 600) * 1000 }; },
+        remove: (k) => { delete cache[k]; },
       }),
     },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },

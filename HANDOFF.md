@@ -22,6 +22,8 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - `?api=` URL param overrides the API (only script.google.com or localhost) — used by tests.
 - Director key: sessionStorage by default, localStorage if "Remember on this device". If the key is present, wall.html shows a director preview before reveal.
 - QR code: `assets/qrcode.js` (qrcode-generator, MIT, bundled). wall.html shows a big QR in the closed view and a corner badge on the revealed wall while the wall is open for submissions; 📱 QR button toggles it.
+- Live wall: wall.js polls every 10–13 s (skips while the tab is hidden) and only redraws when cards were added/removed; new cards render first with `.new`. Server caches the public wall JSON for 5 s (CacheService key `pubwall`), cleared on any director change.
+- Full screen: `body.is-fs` hides the top bar (fullscreenchange), F key toggles, fallback if requestFullscreen is refused.
 - Run `python3 tools/version.py` before committing (content-hash `?v=` on assets).
 
 ## Tests

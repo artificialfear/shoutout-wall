@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 — Dec 10, 2026
+- Live wall: once the wall is revealed, each shoutout you approve pops onto the wall (newest first, with a gold glow and a "New shoutout!" note) within about 10 seconds, on the viewboard and students' devices. In Spotlight mode it jumps to the new one.
+- Full screen button (or press F) hides the top bar so the board fills the viewboard. Esc exits.
+
 ## 1.1.0 — Dec 10, 2026
 - The wall now shows a QR code for the shoutout page whenever shoutouts are open: big in the middle before the wall is revealed, and in the corner of the wall after. Tap ✕ or the 📱 QR button to hide or show it.
 
