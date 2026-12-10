@@ -132,7 +132,12 @@
     if (state.editing) return; // don't redraw while editing
     post({ action: 'adminList', wall: state.wall.id }).then(function (res) {
       if (!res.ok) { if (!quiet) SW.toast(res.error, 'bad'); return; }
-      state.items = res.items || [];
+      var items = res.items || [];
+      // Only redraw when something actually changed (big walls are slow to redraw)
+      var sig = items.map(function (x) { return x.id + x.status + x.flags + x.message.length + x.to + x.from; }).join('|');
+      if (quiet && sig === state.sig) return;
+      state.sig = sig;
+      state.items = items;
       renderItems();
     }).catch(function (err) { if (!quiet && err.message !== 'auth') SW.toast('Couldn\'t load shoutouts.', 'bad'); });
   }
@@ -209,6 +214,7 @@
     state.busy = true;
     // Update the screen right away, then save
     state.items.forEach(function (x) { if (ids.indexOf(x.id) >= 0) x.status = status; });
+    state.sig = '';
     renderItems();
     post({ action: 'adminSetStatus', ids: ids, status: status }).then(function (res) {
       if (!res.ok) { SW.toast(res.error, 'bad'); loadItems(); }

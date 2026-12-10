@@ -99,7 +99,7 @@ function doGet(e) {
   var cb = p.callback;
   try {
     if (p.action === 'config') return json_(getConfig_(), cb);
-    if (p.action === 'wall') return json_(getPublicWall_(p.wall), cb);
+    if (p.action === 'wall') return json_(getPublicWall_(p.wall, p.rev), cb);
     if (p.action === 'status') return json_(submitStatus_(p.cid), cb);
     return json_({ ok: true, app: 'Raven Band Shoutout Wall' }, cb);
   } catch (err) {
@@ -260,9 +260,18 @@ var PUBLIC_CACHE_SECONDS = 5;
 
 function clearPublicCache_() {
   try { CacheService.getScriptCache().remove('pubwall'); } catch (e) { /* ignore */ }
+  // New version number: walls that ask "anything new since <rev>?" will now download again.
+  PropertiesService.getScriptProperties().setProperty('WALL_REV', new Date().getTime().toString(36) + Math.floor(Math.random() * 1679616).toString(36));
 }
 
-function getPublicWall_(wallId) {
+function wallRev_() {
+  return PropertiesService.getScriptProperties().getProperty('WALL_REV') || '0';
+}
+
+function getPublicWall_(wallId, sinceRev) {
+  var rev = wallRev_();
+  // Nothing approved/hidden/edited since this screen last loaded: don't send all the notes again.
+  if (sinceRev && sinceRev === rev) return { ok: true, unchanged: true, rev: rev };
   var cache = CacheService.getScriptCache();
   var cacheKey = 'pubwall';
   var cached = cache.get(cacheKey);
@@ -281,6 +290,7 @@ function getPublicWall_(wallId) {
       .map(publicCard_);
     out = { ok: true, wall: wallOut_(w), revealed: true, cards: cards };
   }
+  out.rev = rev;
   try {
     var store = cached ? JSON.parse(cached) : {};
     store[wallId || '_active'] = out;
@@ -528,10 +538,12 @@ function admin_(b) {
 
     case 'adminPreview': {
       // Director preview of a wall before it is revealed to students' devices
+      var prev = wallRev_();
+      if (b.rev && b.rev === prev) return { ok: true, unchanged: true, rev: prev };
       var pw = b.wall ? findWall_(b.wall) : activeWall_();
       if (!pw) return { ok: false, error: 'No wall found.' };
       var cards = allShoutouts_().filter(function (x) { return x.wall === pw.id && x.status === 'Approved'; }).map(publicCard_);
-      return { ok: true, wall: wallOut_(pw), revealed: true, preview: true, cards: cards };
+      return { ok: true, wall: wallOut_(pw), revealed: true, preview: true, cards: cards, rev: prev };
     }
   }
   return { ok: false, error: 'Unknown director action.' };

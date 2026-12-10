@@ -212,4 +212,27 @@ test('compact drawings: accepted, about 3x smaller, junk rejected', () => {
   assert.deepStrictEqual(Array.from(env.ctx.decodePoints_(st.s[0][2])), [0, 0, 600, 400]);
 });
 
+test('wall check sends nothing when unchanged, everything after a change', () => {
+  const { env, key } = fresh();
+  const wallId = env.get({ action: 'config' }).wall.id;
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, revealed: true });
+  const a = env.post(good);
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  const first = env.get({ action: 'wall' });
+  assert.ok(first.rev && first.cards.length === 1);
+  const again = env.get({ action: 'wall', rev: first.rev });
+  assert.strictEqual(again.unchanged, true);
+  assert.strictEqual(again.cards, undefined, 'no notes sent when unchanged');
+  // a new pending shoutout doesn't change the public wall
+  const b = env.post(Object.assign({}, good, { message: 'Another great one' }));
+  assert.strictEqual(env.get({ action: 'wall', rev: first.rev }).unchanged, true);
+  // approving it does
+  env.post({ action: 'adminSetStatus', key, ids: [b.id], status: 'Approved' });
+  const after = env.get({ action: 'wall', rev: first.rev });
+  assert.ok(!after.unchanged && after.cards.length === 2 && after.rev !== first.rev);
+  // director preview works the same way
+  const p1 = env.post({ action: 'adminPreview', key });
+  assert.strictEqual(env.post({ action: 'adminPreview', key, rev: p1.rev }).unchanged, true);
+});
+
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

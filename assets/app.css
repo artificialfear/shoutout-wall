@@ -141,7 +141,7 @@ textarea.input { min-height: 120px; resize: vertical; }
   display: inline-block; font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; font-size: .62em; font-weight: 800;
   text-transform: uppercase; letter-spacing: .08em; padding: .2em .6em; border-radius: 999px; border: 1.5px solid currentColor; opacity: .75;
 }
-.card-stickers { position: absolute; top: -.6em; right: -.35em; display: flex; gap: .05em; font-size: 1.9em; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+.card-stickers { position: absolute; top: -.6em; right: -.35em; display: flex; gap: .05em; font-size: 1.9em; text-shadow: 0 2px 3px rgba(0,0,0,.25); }
 .card-stickers span:nth-child(2) { transform: rotate(12deg) translateY(.15em); }
 .card-stickers span:nth-child(3) { transform: rotate(-10deg) translateY(.05em); }
 .card-to { margin: .45em 0 .25em; font-size: 1.05em; line-height: 1.15; }
@@ -161,16 +161,20 @@ textarea.input { min-height: 120px; resize: vertical; }
 .wall-count { font-weight: 700; color: var(--muted); }
 .wall-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .wall-search { width: 210px; min-height: 42px; padding: 8px 12px; font-size: 16px; }
-.wall-grid { columns: var(--col, 300px); column-gap: 26px; padding: 14px 26px 60px; }
-.wall-grid .card-slot { display: inline-block; width: 100%; break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid;
-  padding-top: calc(12px + 18px * var(--wall-scale, 1)); margin: 0 0 calc(10px * var(--wall-scale, 1)); vertical-align: top; }
-.wall-grid .card { margin: 0; display: block; width: 100%; --scale: var(--wall-scale, 1); }
-.wall-grid .card::before { top: -10px; }
+.wall-grid { position: relative; overflow: hidden; }
+.wall-inner { position: absolute; top: 0; left: 0; width: 0; transform-origin: 0 0; }
+.wall-inner .card-slot { position: absolute; top: 0; left: 0; width: 300px; padding-top: 30px; contain: layout style; }
+.wall-inner .card-slot.cv { content-visibility: auto; }
+.wall-inner .card { --scale: 1; margin: 0; display: block; width: 100%; }
+body.scrolling .wall-inner .card { transition: none; }
 .wall-empty { text-align: center; padding: 80px 20px; font-size: 22px; color: var(--muted); }
 .wall-closed { max-width: 760px; margin: 8vh auto; text-align: center; background: var(--panel); border-radius: 24px; padding: 40px 28px; box-shadow: var(--shadow); }
 .wall-closed h1 { font-size: 40px; margin: 6px 0; }
 .wall-closed .link { font-size: 26px; font-weight: 800; color: var(--accent); word-break: break-all; }
-.spotlight { min-height: calc(100vh - 70px); display: grid; place-items: center; padding: 40px 6vw 110px; }
+.spotlight { position: fixed; left: 0; right: 0; top: 73px; bottom: 0; z-index: 15; overflow: auto; display: grid; place-items: center; padding: 30px 6vw 110px;
+  background: var(--board); background-image: radial-gradient(var(--board-dot) 1.5px, transparent 1.6px); background-size: 16px 16px; }
+body.is-fs .spotlight { top: 0; }
+.spot-nav { z-index: 16; }
 .spotlight .card-drawing { max-height: 34vh; width: auto; max-width: 100%; margin-left: auto; margin-right: auto; }
 .spotlight .card.msg-s { --scale: 1.7; }
 .spotlight .card { width: min(980px, 92vw); --scale: 2.1; transform: rotate(0); animation: pop .45s ease; }
@@ -179,8 +183,6 @@ textarea.input { min-height: 120px; resize: vertical; }
 .spot-nav { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; background: var(--panel); padding: 8px 12px; border-radius: 999px; box-shadow: var(--shadow); }
 .fs-hide-controls .topbar { display: none; }
 body.is-fs .topbar, body.is-fs #previewBanner { display: none; }
-body.is-fs .spotlight { min-height: 100vh; }
-body.is-fs .wall-grid { padding-top: 40px; }
 .fs-handle, .fs-bar { display: none; }
 body.is-fs .fs-handle {
   display: block; position: fixed; left: 16px; bottom: 16px; z-index: 45; border: 0; border-radius: 999px; padding: 12px 18px;
@@ -196,16 +198,12 @@ body.is-fs.show-bar .fs-bar { transform: translate(-50%, 0); }
 body.is-fs.show-bar .fs-handle { opacity: 0; pointer-events: none; }
 .btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* Fit all: everything on one screen */
-body.fit-all .wall-grid { padding: 6px 18px 18px; column-gap: 18px; }
-body.fit-all .wall-grid .card-slot { margin-bottom: calc(6px * var(--wall-scale, 1)); }
-body.fit-all .wall-grid.has-qr { padding-bottom: 18px; padding-right: 250px; }
 body.fit-all .qr-badge { width: 220px; }
 body.fit-all .qr-badge .qr-title { font-size: 17px; }
 body.fit-all .qr-badge .qr-url { font-size: 11px; }
-.card.new { animation: popnew 1.1s ease; box-shadow: 0 0 0 6px var(--gold), var(--shadow); }
+.card.new { animation: fadenew .9s ease; box-shadow: 0 0 0 6px var(--gold), var(--shadow); }
 @keyframes popnew { 0% { opacity: 0; transform: scale(.6) rotate(-6deg); } 60% { opacity: 1; transform: scale(1.08) rotate(var(--tilt)); } 100% { transform: rotate(var(--tilt)); } }
 /* In Fit all, new notes fade in without growing past their space (no overhang into other columns) */
-body.fit-all .card.new { animation: fadenew .9s ease; box-shadow: 0 0 0 3px var(--gold), var(--shadow); }
 @keyframes fadenew { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- Director page ---------- */
@@ -252,7 +250,6 @@ body.fit-all .card.new { animation: fadenew .9s ease; box-shadow: 0 0 0 3px var(
 .qr-badge .qr-title { font-weight: 900; font-size: calc(18px * var(--wall-scale, 1)); margin: 0 0 8px; }
 .qr-badge .qr-url { font-size: calc(12px * var(--wall-scale, 1)); font-weight: 700; color: #5B21B6; word-break: break-all; margin-top: 6px; }
 .qr-close { position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #222; color: #fff; font-size: 20px; line-height: 1; }
-.wall-grid.has-qr { padding-bottom: calc(320px * var(--wall-scale, 1)); }
 
 /* ---------- Tap a note to zoom ---------- */
 .wall-grid .card { cursor: zoom-in; }
@@ -262,5 +259,3 @@ body.fit-all .card.new { animation: fadenew .9s ease; box-shadow: 0 0 0 3px var(
 @keyframes zoomin { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 .zoom-close { position: fixed; top: 16px; right: 16px; border: 0; border-radius: 999px; padding: 12px 20px; font-size: 20px; font-weight: 800; background: #fff; color: #111; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 /* Leave room for the ☰ Controls button so it never covers a note */
-body.is-fs.fit-all .wall-grid { padding-bottom: 70px; }
-body.is-fs.fit-all .wall-grid.has-qr { padding-bottom: 70px; }
