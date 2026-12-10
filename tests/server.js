@@ -18,15 +18,19 @@ http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const cors = { 'Access-Control-Allow-Origin': '*' };
   if (url.pathname === '/exec') {
+    // NO_CORS=1 simulates a school Chromebook that blocks background fetches (no CORS header)
+    const corsH = process.env.NO_CORS ? {} : cors;
     if (req.method === 'GET') {
-      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
-      return res.end(JSON.stringify(env.get(Object.fromEntries(url.searchParams))));
+      const out = env.ctx.doGet({ parameter: Object.fromEntries(url.searchParams) });
+      res.writeHead(200, Object.assign({ 'Content-Type': out.getMimeType() }, corsH));
+      return res.end(out.getContent());
     }
     let body = '';
     req.on('data', (c) => (body += c));
     req.on('end', () => {
-      const out = env.ctx.doPost({ postData: { contents: body } }).getContent();
-      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
+      const parameter = (req.headers['content-type'] || '').includes('application/x-www-form-urlencoded') ? Object.fromEntries(new URLSearchParams(body)) : {};
+      const out = env.ctx.doPost({ postData: { contents: body }, parameter }).getContent();
+      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, corsH));
       res.end(out);
     });
     return;

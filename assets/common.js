@@ -70,15 +70,108 @@
     });
   }
 
-  function apiGet(params) {
-    var url = apiUrl() + (apiUrl().indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params).toString() + '&_=' + Date.now();
-    return request(function () { return fetch(url, { method: 'GET', cache: 'no-store' }); });
+  // School Chromebooks can block background fetches to Google (the page loads, but fetch() fails).
+  // Reads then fall back to a <script> load (JSONP) and student submits to a hidden form post.
+  var transport = (function () {
+    var forced = new URLSearchParams(location.search).get('transport');
+    if (forced === 'jsonp' || forced === 'fetch') return forced;
+    try { return sessionStorage.getItem('sw-transport') || 'fetch'; } catch (e) { return 'fetch'; }
+  })();
+  function useFallback() {
+    transport = 'jsonp';
+    try { sessionStorage.setItem('sw-transport', 'jsonp'); } catch (e) { /* ignore */ }
   }
 
+  var jsonpCount = 0;
+  function jsonp(params) {
+    return new Promise(function (resolve, reject) {
+      var name = '__swcb' + Date.now().toString(36) + (jsonpCount++);
+      var script = document.createElement('script');
+      var done = false;
+      function cleanup() { done = true; try { delete window[name]; } catch (e) { window[name] = undefined; } script.remove(); clearTimeout(t); }
+      var t = setTimeout(function () { if (!done) { cleanup(); reject(new Error('timeout')); } }, 25000);
+      window[name] = function (data) { if (!done) { cleanup(); resolve(data); } };
+      script.onerror = function () { if (!done) { cleanup(); reject(new Error('script error')); } };
+      var q = new URLSearchParams(params);
+      q.set('callback', name);
+      q.set('_', Date.now());
+      script.src = apiUrl() + (apiUrl().indexOf('?') >= 0 ? '&' : '?') + q.toString();
+      document.head.appendChild(script);
+    });
+  }
+
+  function apiGet(params) {
+    if (transport === 'jsonp') return request(function () { return jsonp(params).then(fakeResponse); });
+    var url = apiUrl() + (apiUrl().indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(params).toString() + '&_=' + Date.now();
+    return withTimeout(fetch(url, { method: 'GET', cache: 'no-store' }), 20000).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).catch(function () {
+      useFallback();
+      return request(function () { return jsonp(params).then(fakeResponse); });
+    });
+  }
+  function fakeResponse(data) { return { ok: true, json: function () { return data; } }; }
+
+  // Director tools (run on Mr. Graham's devices) need a readable response, so they use fetch only.
   function apiPost(body, tries) {
     return request(function () {
       return fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     }, tries);
+  }
+
+  function makeCid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+  function formPost(body) {
+    return new Promise(function (resolve) {
+      var name = 'swpost' + Date.now().toString(36);
+      var frame = document.createElement('iframe');
+      frame.name = name; frame.style.display = 'none';
+      var form = document.createElement('form');
+      form.method = 'POST'; form.action = apiUrl(); form.target = name; form.style.display = 'none';
+      var input = document.createElement('input');
+      input.type = 'hidden'; input.name = 'payload'; input.value = JSON.stringify(body);
+      form.appendChild(input);
+      document.body.appendChild(frame);
+      document.body.appendChild(form);
+      form.submit();
+      setTimeout(function () { form.remove(); frame.remove(); }, 60000);
+      resolve();
+    });
+  }
+
+  function waitForStatus(cid, ms) {
+    var end = Date.now() + ms;
+    return new Promise(function (resolve, reject) {
+      (function check() {
+        jsonp({ action: 'status', cid: cid }).then(function (res) {
+          if (res && res.found) return resolve(res.result);
+          if (Date.now() > end) return reject(new Error('timeout'));
+          setTimeout(check, 1500);
+        }).catch(function () {
+          if (Date.now() > end) return reject(new Error('timeout'));
+          setTimeout(check, 2000);
+        });
+      })();
+    });
+  }
+
+  /** Student submit: fetch first; if the school blocks it, hidden form post + status check. */
+  function apiSubmit(body) {
+    body.cid = body.cid || makeCid();
+    function viaForm() {
+      useFallback();
+      return formPost(body).then(function () { return waitForStatus(body.cid, 30000); });
+    }
+    if (transport === 'jsonp') return viaForm();
+    return withTimeout(fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }), 20000)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function () {
+        // The fetch may have reached Google even though the page couldn't read the answer.
+        return jsonp({ action: 'status', cid: body.cid }).then(function (res) {
+          return res && res.found ? res.result : viaForm();
+        }, viaForm);
+      });
   }
 
   // ---- Small helpers ----
@@ -208,7 +301,7 @@
   window.SW = {
     CARD_COLORS: CARD_COLORS, INK_COLORS: INK_COLORS, DRAW_COLORS: DRAW_COLORS, DRAW_SIZES: DRAW_SIZES, FONTS: FONTS,
     STICKERS: STICKERS, BANDS: BANDS, CATEGORIES: CATEGORIES, DRAW_W: DRAW_W, DRAW_H: DRAW_H,
-    apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost,
+    apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost, apiSubmit: apiSubmit,
     el: el, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
   };
 })();

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 — Dec 10, 2026
+- Fix: student Chromebooks showed "Couldn't reach the wall." School devices block the page's background requests to Google, so the page now falls back to loading the wall like a normal page and sending shoutouts with a hidden form, then confirms they were saved.
+
 ## 1.2.0 — Dec 10, 2026
 - Live wall: once the wall is revealed, each shoutout you approve pops onto the wall (newest first, with a gold glow and a "New shoutout!" note) within about 10 seconds, on the viewboard and students' devices. In Spotlight mode it jumps to the new one.
 - Full screen button (or press F) hides the top bar so the board fills the viewboard. Esc exits.

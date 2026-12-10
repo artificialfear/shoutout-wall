@@ -96,33 +96,66 @@ function makeKey_() {
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  var cb = p.callback;
   try {
-    if (p.action === 'config') return json_(getConfig_());
-    if (p.action === 'wall') return json_(getPublicWall_(p.wall));
-    return json_({ ok: true, app: 'Raven Band Shoutout Wall' });
+    if (p.action === 'config') return json_(getConfig_(), cb);
+    if (p.action === 'wall') return json_(getPublicWall_(p.wall), cb);
+    if (p.action === 'status') return json_(submitStatus_(p.cid), cb);
+    return json_({ ok: true, app: 'Raven Band Shoutout Wall' }, cb);
   } catch (err) {
-    return json_({ ok: false, error: 'Server error: ' + err.message });
+    return json_({ ok: false, error: 'Server error: ' + err.message }, cb);
   }
 }
 
+/**
+ * Accepts JSON (fetch with text/plain) or a normal form post with a "payload" field.
+ * School Chromebooks can block background fetches to Google, so students' pages fall back to a
+ * hidden form post and then check ?action=status&cid=... to confirm the shoutout was saved.
+ */
 function doPost(e) {
   var body;
   try {
-    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var p = (e && e.parameter) || {};
+    body = JSON.parse(p.payload ? p.payload : ((e && e.postData && e.postData.contents) || '{}'));
   } catch (err) {
     return json_({ ok: false, error: 'Bad request.' });
   }
   try {
-    if (body.action === 'submit') return json_(submit_(body));
+    if (body.action === 'submit') {
+      var result = submit_(body);
+      rememberStatus_(body.cid, result);
+      return json_(result);
+    }
     if (String(body.action || '').indexOf('admin') === 0) return json_(admin_(body));
     return json_({ ok: false, error: 'Unknown action.' });
   } catch (err) {
-    return json_({ ok: false, error: 'Server error: ' + err.message });
+    var bad = { ok: false, error: 'Server error: ' + err.message };
+    if (body && body.action === 'submit') rememberStatus_(body.cid, bad);
+    return json_(bad);
   }
 }
 
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function cleanCid_(cid) { return String(cid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); }
+
+function rememberStatus_(cid, result) {
+  cid = cleanCid_(cid);
+  if (!cid) return;
+  try { CacheService.getScriptCache().put('cid:' + cid, JSON.stringify(result), 21600); } catch (e) { /* ignore */ }
+}
+
+function submitStatus_(cid) {
+  cid = cleanCid_(cid);
+  if (!cid) return { ok: false, error: 'Missing id.' };
+  var v = CacheService.getScriptCache().get('cid:' + cid);
+  return v ? { ok: true, found: true, result: JSON.parse(v) } : { ok: true, found: false };
+}
+
+function json_(obj, callback) {
+  var text = JSON.stringify(obj);
+  if (callback && /^[A-Za-z_$][A-Za-z0-9_$.]{0,60}$/.test(callback)) {
+    return ContentService.createTextOutput(callback + '(' + text + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
 
 /* ============================== Sheets ============================== */

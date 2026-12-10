@@ -26,6 +26,11 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Full screen: `body.is-fs` hides the top bar (fullscreenchange), F key toggles, fallback if requestFullscreen is refused.
 - Run `python3 tools/version.py` before committing (content-hash `?v=` on assets).
 
+## School Chromebook transport (Dec 10, 2026)
+- Student Chromebooks could open the /exec URL directly but fetch() from github.io failed ("Couldn't reach the wall"). Fallback in common.js: reads → JSONP (`callback` param, Code.gs returns JAVASCRIPT); student submits → hidden form POST (`payload` field) + JSONP `?action=status&cid=` poll (CacheService `cid:` key, 6 h). Once fetch fails, sessionStorage `sw-transport=jsonp` skips fetch. Force with `?transport=jsonp`.
+- Director page and wall preview still use fetch (they run on Mat's devices).
+- `tests/e2e_nocors.py` simulates the blocked fetch (API server without CORS headers on a different origin).
+
 ## Tests
 - `node tests/backend.test.js` — 14 tests, Code.gs in a vm with Apps Script mocks (`tests/gas-mock.js`).
 - `python3 tests/e2e.py` — starts `tests/server.js` (static site + fake /exec running the real Code.gs), drives student → director → wall in Chromium, screenshots in `tests/shots/`.

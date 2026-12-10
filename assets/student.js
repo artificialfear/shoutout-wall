@@ -255,7 +255,7 @@
     $('send').disabled = true; $('send').textContent = 'Sending…';
     c.action = 'submit';
     c.wall = state.wall && state.wall.id;
-    SW.apiPost(c, 3).then(function (res) {
+    SW.apiSubmit(c).then(function (res) {
       if (!res.ok) { showError(res.error || 'Something went wrong. Try again.'); return; }
       state.sentCount++;
       // Keep name, band and style; clear the rest
@@ -267,7 +267,7 @@
       $('success').classList.remove('hidden');
       window.scrollTo(0, 0);
     }).catch(function () {
-      showError('Couldn\'t reach the wall. Your shoutout is saved on this device. Check your internet and press Send again.');
+      showError('Couldn\'t reach the wall. Your shoutout is saved on this device. Wait a few seconds and press Send again.');
     }).then(function () {
       state.sending = false; $('send').disabled = false; $('send').textContent = 'Send shoutout 🚀';
     });

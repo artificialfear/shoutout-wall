@@ -80,8 +80,8 @@ function makeEnv() {
       base64Encode: (bytes) => Buffer.from(bytes.map((b) => (b < 0 ? b + 256 : b))).toString('base64'),
     },
     ContentService: {
-      MimeType: { JSON: 'application/json' },
-      createTextOutput: (s) => ({ content: s, setMimeType() { return this; }, getContent() { return this.content; } }),
+      MimeType: { JSON: 'application/json', JAVASCRIPT: 'application/javascript' },
+      createTextOutput: (s) => ({ content: s, mime: 'text/plain', setMimeType(m) { this.mime = m; return this; }, getContent() { return this.content; }, getMimeType() { return this.mime; } }),
     },
   };
   vm.createContext(ctx);
