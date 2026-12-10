@@ -24,7 +24,7 @@
 
   // ---------- QR code for the student link ----------
   function studentUrl() {
-    var u = location.origin + location.pathname.replace(/wall\.html$/, '');
+    var u = location.origin + SW.siteDir();
     var api = params.get('api');
     return api ? u + '?api=' + encodeURIComponent(api) : u;
   }
@@ -39,7 +39,7 @@
     var svg = qrSvg(studentUrl());
     $('qrBig').innerHTML = svg;
     $('qrSmall').innerHTML = svg;
-    $('qrUrl').textContent = location.host + location.pathname.replace(/wall\.html$/, '');
+    $('qrUrl').textContent = location.host + SW.siteDir();
   })();
   state.qrHidden = false;
   state.wallOpen = false;
@@ -94,7 +94,7 @@
       $('closedTitle').textContent = w.title ? w.title : 'The wall is being built!';
       $('closedText').textContent = 'The wall is being built! Shoutouts will appear here when Mr. Graham reveals it.';
       $('sendLink').classList.toggle('hidden', !w.open);
-      $('sendUrl').textContent = location.host + location.pathname.replace(/wall\.html$/, '');
+      $('sendUrl').textContent = location.host + SW.siteDir();
       showQr();
       return;
     }

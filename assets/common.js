@@ -174,6 +174,10 @@
       });
   }
 
+  // The folder the app lives in, e.g. "/shoutout-wall/". Works whether a page was opened as
+  // wall.html, wall (GitHub Pages serves both), or with ?query parameters.
+  function siteDir() { return location.pathname.replace(/[^/]*$/, ''); }
+
   // ---- Small helpers ----
   function el(tag, attrs, children) {
     var n = document.createElement(tag);
@@ -301,7 +305,7 @@
   window.SW = {
     CARD_COLORS: CARD_COLORS, INK_COLORS: INK_COLORS, DRAW_COLORS: DRAW_COLORS, DRAW_SIZES: DRAW_SIZES, FONTS: FONTS,
     STICKERS: STICKERS, BANDS: BANDS, CATEGORIES: CATEGORIES, DRAW_W: DRAW_W, DRAW_H: DRAW_H,
-    apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost, apiSubmit: apiSubmit,
+    siteDir: siteDir, apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost, apiSubmit: apiSubmit,
     el: el, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
   };
 })();

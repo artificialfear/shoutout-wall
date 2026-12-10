@@ -5,7 +5,7 @@
   SW.initTheme();
 
   var state = { key: '', walls: [], wall: null, items: [], tab: 'Pending', editing: null, busy: false };
-  var base = location.origin + location.pathname.replace(/admin\.html$/, '');
+  var base = location.origin + SW.siteDir();
 
   function getKey() { try { return sessionStorage.getItem('sw-key') || localStorage.getItem('sw-key') || ''; } catch (e) { return ''; } }
   function saveKey(k, remember) {

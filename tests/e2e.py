@@ -112,8 +112,12 @@ try:
 
         # ---------- Wall before reveal ----------
         wall = browser.new_page(viewport={'width': 1920, 'height': 1080})
+        wall.goto(BASE + 'wall' + API)  # GitHub Pages also serves wall.html at /wall
+        wall.wait_for_selector('#closedView:not(.hidden)')
+        check(wall.inner_text('#sendUrl') == f'localhost:{PORT}/', 'QR link points to the student page even when wall opened without .html')
         wall.goto(BASE + 'wall.html' + API)
         wall.wait_for_selector('#closedView:not(.hidden)')
+        check(wall.inner_text('#sendUrl') == f'localhost:{PORT}/', 'QR link points to the student page from wall.html')
         check(wall.locator('#gridView .card').count() == 0, 'wall hidden before reveal')
         check(wall.locator('#qrBig svg').count() == 1, 'big QR code shown while wall is closed')
         wall.screenshot(path=os.path.join(SHOTS, '4-wall-closed.png'))

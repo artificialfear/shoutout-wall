@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2 — Dec 10, 2026
+- Fix: the wall's QR code could point back to the wall instead of the shoutout page when the wall was opened at .../wall (without .html). It now always points to the shoutout page.
+
 ## 1.2.1 — Dec 10, 2026
 - Fix: student Chromebooks showed "Couldn't reach the wall." School devices block the page's background requests to Google, so the page now falls back to loading the wall like a normal page and sending shoutouts with a hidden form, then confirms they were saved.
 

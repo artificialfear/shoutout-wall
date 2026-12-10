@@ -40,6 +40,7 @@ http.createServer((req, res) => {
   let p = path.normalize(path.join(root, decodeURIComponent(url.pathname)));
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
   if (p.endsWith(path.sep)) p = path.join(p, 'index.html');
+  else if (!path.extname(p) && fs.existsSync(p + '.html')) p = p + '.html'; // like GitHub Pages
   fs.readFile(p, (err, data) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' });
