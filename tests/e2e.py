@@ -188,7 +188,27 @@ try:
         wall.screenshot(path=os.path.join(SHOTS, '10-wall-live-new.png'))
         wall.click('#fsBtn'); wall.wait_for_timeout(800)
         check(wall.evaluate("document.body.classList.contains('is-fs')"), 'full screen hides the top bar')
+        wall.wait_for_timeout(6500)  # bar hides itself
+        check(not wall.evaluate("document.body.classList.contains('show-bar')"), 'control bar hides after a few seconds')
+        wall.mouse.click(700, 600)  # a tap anywhere on a touch viewboard
+        wall.wait_for_timeout(400)
+        check(wall.locator('#fsExit').is_visible(), 'tap anywhere shows controls with an Exit button')
         wall.screenshot(path=os.path.join(SHOTS, '11-wall-fullscreen.png'))
+        # add more cards so Fit all has something to shrink
+        for i in range(14):
+            urllib.request.urlopen(urllib.request.Request(f'http://localhost:{PORT}/exec', data=json.dumps({'action': 'submit', 'from': f'Student {i}', 'fromBand': '8th Grade Band', 'category': 'person', 'to': f'Friend {i}', 'message': 'Great job at Winterlude! You played your part with confidence and great tone.' * (1 + i % 2), 'card': ['yellow','pink','mint','sky','lavender','peach','lime'][i % 7], 'ink': 'navy', 'font': 'hand'}).encode(), method='POST'))
+        ids = [x['id'] for x in json.loads(urllib.request.urlopen(urllib.request.Request(f'http://localhost:{PORT}/exec', data=json.dumps({'action': 'adminList', 'key': key}).encode(), method='POST')).read())['items'] if x['status'] == 'Pending']
+        urllib.request.urlopen(urllib.request.Request(f'http://localhost:{PORT}/exec', data=json.dumps({'action': 'adminSetStatus', 'key': key, 'ids': ids, 'status': 'Approved'}).encode(), method='POST'))
+        wall.wait_for_function("document.querySelectorAll('#gridView .card').length >= 21", timeout=25000)
+        wall.click('#fsBar [data-proxy="fitBtn"]')
+        wall.wait_for_timeout(1200)
+        fits = wall.evaluate("document.documentElement.scrollHeight <= window.innerHeight + 2")
+        check(fits, 'Fit all: every shoutout fits on one screen (no scrolling)')
+        wall.wait_for_timeout(6500)
+        wall.screenshot(path=os.path.join(SHOTS, '12-wall-fit-all.png'))
+        wall.mouse.click(700, 600); wall.wait_for_timeout(300)
+        wall.click('#fsExit'); wall.wait_for_timeout(500)
+        check(not wall.evaluate("document.body.classList.contains('is-fs')"), 'Exit button leaves full screen')
 
         # Student device view of the revealed wall (Chromebook)
         dev = browser.new_page(viewport={'width': 1366, 'height': 768})

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 — Dec 10, 2026
+- Full screen works on touch viewboards: tap anywhere (or ☰ Controls) to show a control bar with Exit full screen, Fit all, Auto-scroll, Spotlight, A−/A+ and QR. It hides itself after a few seconds.
+- New **Fit all** mode shrinks every shoutout so the whole wall fits on one screen, and re-fits as new shoutouts arrive.
+
 ## 1.2.2 — Dec 10, 2026
 - Fix: the wall's QR code could point back to the wall instead of the shoutout page when the wall was opened at .../wall (without .html). It now always points to the shoutout page.
 

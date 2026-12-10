@@ -15,10 +15,10 @@
     try { return sessionStorage.getItem('sw-key') || localStorage.getItem('sw-key') || ''; } catch (e) { return ''; }
   }
 
-  function applyScale() {
+  function applyScale(noSave) {
     document.documentElement.style.setProperty('--wall-scale', state.scale);
     document.documentElement.style.setProperty('--col', Math.round(300 * state.scale) + 'px');
-    SW.store('sw-wall-scale', state.scale);
+    if (!noSave) SW.store('sw-wall-scale', state.scale);
   }
   applyScale();
 
@@ -166,7 +166,10 @@
       $('spotNav').classList.toggle('hidden', list.length === 0);
       showSpot();
     }
+    afterRender();
   }
+
+  function afterRender() { if (state.fit) requestAnimationFrame(fitNow); syncButtons(); }
 
   function showSpot() {
     var list = visible(), spot = $('spotView');
@@ -190,7 +193,7 @@
     state.mode = state.mode === 'grid' ? 'spot' : 'grid';
     this.textContent = state.mode === 'grid' ? '🔦 Spotlight' : '🧱 Wall';
     $('scrollBtn').classList.toggle('hidden', state.mode !== 'grid');
-    if (state.mode !== 'grid') stopScroll();
+    if (state.mode !== 'grid') { stopScroll(); stopFit(); }
     clearTimeout(state.spotTimer);
     window.scrollTo(0, 0);
     render();
@@ -202,8 +205,47 @@
     this.textContent = state.playing ? '⏸ Pause' : '▶ Play';
     showSpot();
   });
-  $('smaller').addEventListener('click', function () { state.scale = Math.max(0.7, +(state.scale - 0.15).toFixed(2)); applyScale(); });
-  $('bigger').addEventListener('click', function () { state.scale = Math.min(2.2, +(state.scale + 0.15).toFixed(2)); applyScale(); });
+  $('smaller').addEventListener('click', function () { stopFit(); state.scale = Math.max(0.4, +(state.scale - 0.15).toFixed(2)); applyScale(); });
+  $('bigger').addEventListener('click', function () { stopFit(); state.scale = Math.min(2.2, +(state.scale + 0.15).toFixed(2)); applyScale(); });
+
+  // ---------- Fit all: shrink every card so the whole wall fits on one screen ----------
+  state.fit = false;
+  state.savedScale = state.scale;
+  function fitNow() {
+    if (!state.fit || state.mode !== 'grid') return;
+    var grid = $('gridView');
+    if (grid.classList.contains('hidden')) return;
+    var top = grid.getBoundingClientRect().top + window.scrollY;
+    var avail = window.innerHeight - top;
+    var lo = 0.2, hi = 1.8;
+    for (var i = 0; i < 9; i++) {
+      var mid = (lo + hi) / 2;
+      state.scale = mid; applyScale(true);
+      if (grid.scrollHeight <= avail && grid.scrollWidth <= window.innerWidth + 2) lo = mid; else hi = mid;
+    }
+    state.scale = lo; applyScale(true);
+    window.scrollTo(0, 0);
+  }
+  function startFit() {
+    stopScroll();
+    if (state.mode !== 'grid') $('modeBtn').click();
+    state.savedScale = state.scale;
+    state.fit = true;
+    document.body.classList.add('fit-all');
+    syncButtons();
+    requestAnimationFrame(fitNow);
+  }
+  function stopFit() {
+    if (!state.fit) return;
+    state.fit = false;
+    document.body.classList.remove('fit-all');
+    state.scale = state.savedScale; applyScale(true);
+    syncButtons();
+  }
+  $('fitBtn').addEventListener('click', function () { if (state.fit) stopFit(); else startFit(); });
+  var fitTimer;
+  window.addEventListener('resize', function () { clearTimeout(fitTimer); fitTimer = setTimeout(fitNow, 200); });
+  document.addEventListener('fullscreenchange', function () { setTimeout(fitNow, 300); });
   $('fsBtn').addEventListener('click', function () { toggleFs(); });
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
@@ -226,11 +268,13 @@
     }
     requestAnimationFrame(step);
   }
-  function stopScroll() { state.scrolling = false; $('scrollBtn').textContent = '▶ Auto-scroll'; }
+  function stopScroll() { state.scrolling = false; $('scrollBtn').textContent = '▶ Auto-scroll'; syncButtons(); }
   $('scrollBtn').addEventListener('click', function () {
     if (state.scrolling) { stopScroll(); return; }
+    stopFit();
     state.scrolling = true; lastT = 0; scrollPos = window.scrollY; pauseUntil = 0;
     this.textContent = '⏸ Stop scroll';
+    syncButtons();
     requestAnimationFrame(step);
   });
 
@@ -266,11 +310,41 @@
   document.addEventListener('fullscreenchange', function () {
     var on = !!document.fullscreenElement;
     document.body.classList.toggle('is-fs', on);
-    if (on) SW.toast('Full screen. Press Esc to exit.');
+    if (on) { SW.toast('Full screen. Tap anywhere for controls.'); showBar(); } else document.body.classList.remove('show-bar');
   });
-  $('fsExit').addEventListener('click', function () {
+  $('fsExit').addEventListener('click', function (e) {
+    e.stopPropagation();
+    document.body.classList.remove('show-bar');
     if (document.fullscreenElement) document.exitFullscreen(); else document.body.classList.remove('is-fs');
   });
+
+  // Full-screen control bar: tap/click anywhere (or the ☰ button) to show it for a few seconds
+  var barTimer;
+  function showBar() {
+    if (!document.body.classList.contains('is-fs')) return;
+    document.body.classList.add('show-bar');
+    clearTimeout(barTimer);
+    barTimer = setTimeout(function () { document.body.classList.remove('show-bar'); }, 6000);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('#fsBar')) { showBar(); return; }
+    showBar();
+  });
+  document.addEventListener('mousemove', function () { if (document.body.classList.contains('show-bar')) showBar(); });
+  $('fsHandle').addEventListener('click', function (e) { e.stopPropagation(); showBar(); });
+  Array.prototype.forEach.call(document.querySelectorAll('#fsBar [data-proxy]'), function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); $(b.dataset.proxy).click(); showBar(); });
+  });
+  function syncButtons() {
+    $('fitBtn').classList.toggle('on', state.fit);
+    $('fitBtn').textContent = state.fit ? '🔲 Fit all: on' : '🔲 Fit all';
+    Array.prototype.forEach.call(document.querySelectorAll('#fsBar [data-proxy]'), function (b) {
+      var src = $(b.dataset.proxy);
+      b.textContent = src.textContent;
+      b.classList.toggle('on', src.classList.contains('on') || (b.dataset.proxy === 'scrollBtn' && state.scrolling));
+      b.classList.toggle('hidden', src.classList.contains('hidden'));
+    });
+  }
   document.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.key === 'f' || e.key === 'F') toggleFs();

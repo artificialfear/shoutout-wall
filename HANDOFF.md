@@ -24,6 +24,8 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - QR code: `assets/qrcode.js` (qrcode-generator, MIT, bundled). wall.html shows a big QR in the closed view and a corner badge on the revealed wall while the wall is open for submissions; 📱 QR button toggles it.
 - Live wall: wall.js polls every 10–13 s (skips while the tab is hidden) and only redraws when cards were added/removed; new cards render first with `.new`. Server caches the public wall JSON for 5 s (CacheService key `pubwall`), cleared on any director change.
 - Full screen: `body.is-fs` hides the top bar (fullscreenchange), F key toggles, fallback if requestFullscreen is refused.
+- Full-screen control bar (`#fsBar`, buttons proxy-click the top-bar buttons via `data-proxy`) shows on any pointerdown for 6 s; `#fsHandle` is always visible. Touch viewboards have no Esc/hover — don't rely on either.
+- Fit all (`body.fit-all`): binary-searches `--wall-scale` until the grid fits the viewport; re-fits after each render, resize and full-screen change. Doesn't save to localStorage; A−/A+, Auto-scroll and Spotlight turn it off.
 - Run `python3 tools/version.py` before committing (content-hash `?v=` on assets).
 
 ## School Chromebook transport (Dec 10, 2026)

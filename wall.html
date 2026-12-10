@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raven Band Shoutout Wall</title>
-<link rel="stylesheet" href="assets/app.css?v=915528a3">
+<link rel="stylesheet" href="assets/app.css?v=81132d36">
 </head>
 <body class="wall-body">
 <header class="topbar wall-bar">
@@ -15,6 +15,7 @@
     <input class="input wall-search" id="search" type="search" placeholder="🔍 Find a name" aria-label="Find a name">
     <button class="btn hidden" id="qrBtn" type="button" title="Show or hide the QR code">📱 QR</button>
     <button class="btn" id="modeBtn" type="button">🔦 Spotlight</button>
+    <button class="btn" id="fitBtn" type="button" title="Shrink all shoutouts to fit on one screen">🔲 Fit all</button>
     <button class="btn" id="scrollBtn" type="button" title="Slowly scroll the wall">▶ Auto-scroll</button>
     <button class="btn" id="smaller" type="button" aria-label="Smaller cards">A−</button>
     <button class="btn" id="bigger" type="button" aria-label="Bigger cards">A+</button>
@@ -25,7 +26,17 @@
 <div id="setupWarn" class="setup-warn hidden">This app isn't connected yet. Paste the web app URL into config.js.</div>
 <div id="previewBanner" class="setup-warn hidden">Director preview: students can't see the wall on their devices until you reveal it. <button class="btn small" id="endPreview" type="button">End preview</button></div>
 
-<button class="fs-exit" id="fsExit" type="button" title="Exit full screen (Esc)">✕ Exit full screen</button>
+<!-- Full-screen controls: tap anywhere to show them (touch viewboards have no Esc key or hover) -->
+<button class="fs-handle" id="fsHandle" type="button" aria-label="Show controls">☰ Controls</button>
+<div class="fs-bar" id="fsBar" role="toolbar" aria-label="Wall controls">
+  <button class="btn" data-proxy="fitBtn" type="button">🔲 Fit all</button>
+  <button class="btn" data-proxy="scrollBtn" type="button">▶ Auto-scroll</button>
+  <button class="btn" data-proxy="modeBtn" type="button">🔦 Spotlight</button>
+  <button class="btn" data-proxy="smaller" type="button" aria-label="Smaller cards">A−</button>
+  <button class="btn" data-proxy="bigger" type="button" aria-label="Bigger cards">A+</button>
+  <button class="btn" data-proxy="qrBtn" type="button">📱 QR</button>
+  <button class="btn primary" id="fsExit" type="button">✕ Exit full screen</button>
+</div>
 <main>
   <div id="loading" class="wall-empty">Loading the wall…</div>
 
@@ -68,6 +79,6 @@
 <script src="config.js?v=72ac0bf3"></script>
 <script src="assets/qrcode.js?v=e84be42f"></script>
 <script src="assets/common.js?v=78edf2eb"></script>
-<script src="assets/wall.js?v=89bd297d"></script>
+<script src="assets/wall.js?v=90113722"></script>
 </body>
 </html>
