@@ -115,6 +115,7 @@ try:
         wall.goto(BASE + 'wall.html' + API)
         wall.wait_for_selector('#closedView:not(.hidden)')
         check(wall.locator('#gridView .card').count() == 0, 'wall hidden before reveal')
+        check(wall.locator('#qrBig svg').count() == 1, 'big QR code shown while wall is closed')
         wall.screenshot(path=os.path.join(SHOTS, '4-wall-closed.png'))
 
         # ---------- Director ----------
@@ -150,6 +151,11 @@ try:
         check(wall.locator('#gridView .card').count() == 6, 'wall shows the 6 approved cards')
         check('Dev S.' not in wall.inner_text('#gridView'), 'hidden card not on wall')
         check(wall.locator('#gridView .card-drawing path').count() == 2, 'drawing renders on wall')
+        check(wall.locator('#qrBadge:not(.hidden) svg').count() == 1, 'QR badge shown on revealed wall while shoutouts are open')
+        wall.click('#qrClose')
+        check(wall.locator('#qrBadge.hidden').count() == 1, 'QR badge can be hidden')
+        wall.click('#qrBtn')
+        check(wall.locator('#qrBadge:not(.hidden)').count() == 1, 'QR button brings it back')
         wall.wait_for_timeout(600)
         wall.screenshot(path=os.path.join(SHOTS, '6-wall-grid.png'))
         wall.fill('#search', 'riley')

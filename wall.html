@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raven Band Shoutout Wall</title>
-<link rel="stylesheet" href="assets/app.css?v=27a10bc7">
+<link rel="stylesheet" href="assets/app.css?v=f950e660">
 </head>
 <body class="wall-body">
 <header class="topbar wall-bar">
@@ -13,6 +13,7 @@
   <div class="spacer"></div>
   <div class="wall-controls" id="controls">
     <input class="input wall-search" id="search" type="search" placeholder="🔍 Find a name" aria-label="Find a name">
+    <button class="btn hidden" id="qrBtn" type="button" title="Show or hide the QR code">📱 QR</button>
     <button class="btn" id="modeBtn" type="button">🔦 Spotlight</button>
     <button class="btn" id="scrollBtn" type="button" title="Slowly scroll the wall">▶ Auto-scroll</button>
     <button class="btn" id="smaller" type="button" aria-label="Smaller cards">A−</button>
@@ -32,7 +33,8 @@
     <h1 id="closedTitle">The wall is being built!</h1>
     <p id="closedText" style="font-size:20px">Shoutouts will appear here when Mr. Graham reveals the wall.</p>
     <div id="sendLink" class="hidden">
-      <p style="font-size:20px;margin-bottom:4px">Send yours at</p>
+      <p style="font-size:22px;margin:18px 0 10px;font-weight:800">📱 Scan to send your shoutout</p>
+      <div class="qr-big" id="qrBig"></div>
       <div class="link" id="sendUrl"></div>
     </div>
     <details style="margin-top:28px;text-align:left">
@@ -48,6 +50,12 @@
   <div id="emptyView" class="wall-empty hidden">No shoutouts match.</div>
 
   <section id="spotView" class="spotlight hidden"></section>
+  <aside id="qrBadge" class="qr-badge hidden" aria-label="Scan to add your shoutout">
+    <button class="qr-close" id="qrClose" type="button" aria-label="Hide QR code">×</button>
+    <div class="qr-title">📱 Add your shoutout!</div>
+    <div class="qr-code" id="qrSmall"></div>
+    <div class="qr-url" id="qrUrl"></div>
+  </aside>
   <div id="spotNav" class="spot-nav hidden">
     <button class="btn" id="prevBtn" type="button" aria-label="Previous">◀</button>
     <span id="spotPos" style="font-weight:800;min-width:80px;text-align:center"></span>
@@ -57,7 +65,8 @@
 </main>
 
 <script src="config.js?v=72ac0bf3"></script>
+<script src="assets/qrcode.js?v=e84be42f"></script>
 <script src="assets/common.js?v=026ca581"></script>
-<script src="assets/wall.js?v=b0960688"></script>
+<script src="assets/wall.js?v=ff90155f"></script>
 </body>
 </html>

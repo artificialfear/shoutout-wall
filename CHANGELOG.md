@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.0 — Dec 10, 2026
+- The wall now shows a QR code for the shoutout page whenever shoutouts are open: big in the middle before the wall is revealed, and in the corner of the wall after. Tap ✕ or the 📱 QR button to hide or show it.
+
 ## 1.0.0 — Dec 10, 2026
 - First version: students send shoutouts from their own devices, Mr. Graham approves them, then reveals the wall.
 - Colorful cards: card color, writing color, three writing styles, stickers, and a drawing pad.

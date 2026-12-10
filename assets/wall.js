@@ -22,6 +22,36 @@
   }
   applyScale();
 
+  // ---------- QR code for the student link ----------
+  function studentUrl() {
+    var u = location.origin + location.pathname.replace(/wall\.html$/, '');
+    var api = params.get('api');
+    return api ? u + '?api=' + encodeURIComponent(api) : u;
+  }
+  function qrSvg(text) {
+    if (typeof window.qrcode !== 'function') return '';
+    var q = window.qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true, alt: 'QR code for the shoutout page' });
+  }
+  (function () {
+    var svg = qrSvg(studentUrl());
+    $('qrBig').innerHTML = svg;
+    $('qrSmall').innerHTML = svg;
+    $('qrUrl').textContent = location.host + location.pathname.replace(/wall\.html$/, '');
+  })();
+  state.qrHidden = false;
+  state.wallOpen = false;
+  function showQr() {
+    var on = state.wallOpen && !state.qrHidden && $('closedView').classList.contains('hidden');
+    $('qrBadge').classList.toggle('hidden', !on);
+    $('qrBtn').classList.toggle('hidden', !state.wallOpen);
+    $('gridView').classList.toggle('has-qr', on);
+  }
+  $('qrClose').addEventListener('click', function () { state.qrHidden = true; showQr(); });
+  $('qrBtn').addEventListener('click', function () { state.qrHidden = !state.qrHidden; showQr(); });
+
   // ---------- Loading ----------
   function load() {
     if (!SW.apiReady()) {
@@ -51,6 +81,7 @@
     $('title').textContent = w.title || 'Shoutout Wall';
     document.title = (w.title || 'Shoutout Wall') + ' · Raven Band';
     state.preview = !!res.preview && !w.revealed;
+    state.wallOpen = !!w.open;
     $('previewBanner').classList.toggle('hidden', !state.preview);
 
     if (!res.revealed) {
@@ -64,10 +95,12 @@
       $('closedText').textContent = 'The wall is being built! Shoutouts will appear here when Mr. Graham reveals it.';
       $('sendLink').classList.toggle('hidden', !w.open);
       $('sendUrl').textContent = location.host + location.pathname.replace(/wall\.html$/, '');
+      showQr();
       return;
     }
     $('closedView').classList.add('hidden');
     $('controls').classList.remove('hidden');
+    showQr();
 
     var fresh = [];
     res.cards.forEach(function (c) {
