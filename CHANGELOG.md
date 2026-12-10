@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1 — Dec 10, 2026
+- Fix: a student could get stuck zoomed in on their drawing. If an iPad never reported a finger lifting (like sliding off the screen edge), every later touch was treated as a pinch. A new touch now always starts fresh.
+
 ## 1.5.0 — Dec 10, 2026
 - Drawing on iPads: holding a finger down no longer brings up the copy/paste menu, text selection or magnifier.
 - Pinch with two fingers to zoom in (up to 400%) and move around the drawing. Two fingers never draw, and if one finger already started a line when the second lands, that line is thrown away. 🔍− / 🔍+ buttons and ⤢ Whole picture for Chromebooks and mice.

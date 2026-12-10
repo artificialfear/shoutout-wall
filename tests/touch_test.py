@@ -69,6 +69,30 @@ try:
         page.click('#drawZoomReset')
         check(page.inner_text('#drawZoomLevel') == '100%', 'Whole picture resets the zoom')
 
+        # 5) a "ghost" finger (lift never reported) must not trap the pad in zoom mode
+        page.evaluate("document.getElementById('drawCanvas').dispatchEvent(new PointerEvent('pointerdown',{pointerId:77,isPrimary:true,pointerType:'touch',clientX:%f,clientY:%f,bubbles:true}))" % (X + W*.3, Y + H*.3))
+        page.wait_for_timeout(100)
+        before = strokes()
+        touch('touchStart', [(1, X + W * .2, Y + H * .7)])
+        for k in range(1, 9):
+            touch('touchMove', [(1, X + W * (.2 + .07 * k), Y + H * .7)])
+        touch('touchEnd', [])
+        page.wait_for_timeout(500)
+        check(page.inner_text('#drawZoomLevel') == '100%', 'ghost finger does not cause zooming')
+        check(strokes() == before + 1, 'after a ghost finger, one finger still draws normally')
+        # pinch out from zoomed back to 100%
+        touch('touchStart', [(1, X + W * .3, Y + H * .3), (2, X + W * .7, Y + H * .7)])
+        for k in range(1, 9):
+            touch('touchMove', [(1, X + W * (.3 + .02 * k), Y + H * (.3 + .02 * k)), (2, X + W * (.7 - .02 * k), Y + H * (.7 - .02 * k))])
+        touch('touchEnd', [])
+        page.click('#drawZoomIn'); page.click('#drawZoomIn')
+        touch('touchStart', [(1, X + W * .4, Y + H * .4), (2, X + W * .6, Y + H * .6)])
+        for k in range(1, 11):
+            touch('touchMove', [(1, X + W * (.4 + .009 * k), Y + H * (.4 + .009 * k)), (2, X + W * (.6 - .009 * k), Y + H * (.6 - .009 * k))])
+        touch('touchEnd', [])
+        page.wait_for_timeout(300)
+        check(page.inner_text('#drawZoomLevel') == '100%', f"pinching in zooms back out ({page.inner_text('#drawZoomLevel')})")
+
         # 4) no iPad copy/paste menu or text selection on the drawing area
         css = page.evaluate("(()=>{const c=getComputedStyle(document.getElementById('drawCanvas'));const w=getComputedStyle(document.getElementById('drawWrap'));return [c.webkitTouchCallout||c.getPropertyValue('-webkit-touch-callout'), c.userSelect||c.webkitUserSelect, w.userSelect||w.webkitUserSelect]})()")
         check(css[1] == 'none' and css[2] == 'none', f'text selection off in drawing area {css}')

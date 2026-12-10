@@ -234,6 +234,10 @@
 
   canvas.addEventListener('pointerdown', function (e) {
     e.preventDefault();
+    // A brand-new first finger means no other fingers are really down. iPads sometimes never report a
+    // finger lifting (e.g. it slid off the screen edge), which used to leave a "ghost" finger that turned
+    // every touch into a zoom. Start fresh.
+    if (e.isPrimary || (e.pointerType === 'mouse')) { pointers = {}; pinch = null; waitForAllUp = false; if (live) { live = null; liveId = null; } }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     pointers[e.pointerId] = boxPoint(e);
     if (pointerCount() >= 2) {
@@ -294,6 +298,9 @@
   }
   canvas.addEventListener('pointerup', function (e) { pointerGone(e, false); });
   canvas.addEventListener('pointercancel', function (e) { pointerGone(e, true); });
+  canvas.addEventListener('lostpointercapture', function (e) { pointerGone(e, false); });
+  // Safety net: when no finger is touching anything, there can't be any fingers on the pad.
+  document.addEventListener('touchend', function (e) { if (e.touches && e.touches.length === 0) { var ids = Object.keys(pointers); ids.forEach(function (id) { pointerGone({ pointerId: Number(id) }, false); }); } }, true);
 
   // iPad: no copy/paste menu, text selection, magnifier or page zoom while drawing
   ['touchstart', 'touchmove'].forEach(function (t) {
