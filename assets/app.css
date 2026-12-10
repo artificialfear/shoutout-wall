@@ -118,6 +118,9 @@ textarea.input { min-height: 120px; resize: vertical; }
 .draw-size i { display: block; border-radius: 50%; background: var(--text); }
 .draw-canvas-box { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 2px var(--border); }
 .draw-canvas-box canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+/* iPad: no text selection, copy/paste menu or magnifier anywhere in the drawing area */
+.draw-wrap, .draw-wrap * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.draw-tip { font-size: 13px; margin: 8px 0 0; }
 .meter { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 8px; }
 .meter i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
 .meter.full i { background: var(--danger); }

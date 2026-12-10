@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raven Band Shoutouts</title>
-<link rel="stylesheet" href="assets/app.css?v=222e96aa">
+<link rel="stylesheet" href="assets/app.css?v=7ef0a7f7">
 </head>
 <body>
 <header class="topbar">
@@ -80,10 +80,15 @@
           <span class="muted" style="font-weight:700">Pen:</span>
           <span id="drawSizes" style="display:flex;gap:8px" role="group" aria-label="Pen size"></span>
           <span class="spacer"></span>
+          <button class="btn small" id="drawZoomOut" type="button" aria-label="Zoom out">🔍−</button>
+          <span id="drawZoomLevel" class="muted" style="font-weight:700;min-width:44px;text-align:center">100%</span>
+          <button class="btn small" id="drawZoomIn" type="button" aria-label="Zoom in">🔍+</button>
+          <button class="btn small hidden" id="drawZoomReset" type="button">⤢ Whole picture</button>
           <button class="btn small" id="drawUndo" type="button">↶ Undo</button>
           <button class="btn small" id="drawClear" type="button">🗑 Clear</button>
         </div>
         <div class="draw-canvas-box" id="drawBox"><canvas id="drawCanvas" aria-label="Drawing pad"></canvas></div>
+        <p class="muted draw-tip">Tip: pinch with two fingers to zoom in. Two fingers never draw.</p>
         <div class="meter" id="drawMeter" title="Drawing space used"><i></i></div>
         <div style="display:flex;gap:8px;margin-top:10px">
           <button class="btn small danger" id="drawRemove" type="button">Remove drawing</button>
@@ -105,6 +110,6 @@
 
 <script src="config.js?v=72ac0bf3"></script>
 <script src="assets/common.js?v=78edf2eb"></script>
-<script src="assets/student.js?v=052d965b"></script>
+<script src="assets/student.js?v=36356801"></script>
 </body>
 </html>

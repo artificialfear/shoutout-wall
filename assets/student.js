@@ -183,11 +183,30 @@
   }
   window.addEventListener('resize', function () { if (state.drawOpen) resizeCanvas(); });
 
+  // View for zooming in on the drawing: drawing point d shows at (d - off) * z
+  var view = { z: 1, x: 0, y: 0 };
+  var MAX_ZOOM = 4;
+  function clampView() {
+    view.z = Math.max(1, Math.min(MAX_ZOOM, view.z));
+    view.x = Math.max(0, Math.min(SW.DRAW_W - SW.DRAW_W / view.z, view.x));
+    view.y = Math.max(0, Math.min(SW.DRAW_H - SW.DRAW_H / view.z, view.y));
+    $('drawZoomLevel').textContent = Math.round(view.z * 100) + '%';
+    $('drawZoomReset').classList.toggle('hidden', view.z <= 1.01);
+  }
+  function zoomAround(bx, by, newZ) {
+    // keep the drawing point under (bx, by) (box units, 0..600 / 0..400) in place
+    var dx = bx / view.z + view.x, dy = by / view.z + view.y;
+    view.z = Math.max(1, Math.min(MAX_ZOOM, newZ));
+    view.x = dx - bx / view.z; view.y = dy - by / view.z;
+    clampView(); paintAll();
+  }
+
   function paintAll() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = SW.CARD_COLORS[state.card].hex;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(canvas.width / SW.DRAW_W, 0, 0, canvas.height / SW.DRAW_H, 0, 0);
+    var sx = canvas.width / SW.DRAW_W * view.z, sy = canvas.height / SW.DRAW_H * view.z;
+    ctx.setTransform(sx, 0, 0, sy, -view.x * sx, -view.y * sy);
     state.strokes.concat(live ? [live] : []).forEach(function (st) {
       ctx.strokeStyle = SW.DRAW_COLORS[st[0]];
       ctx.lineWidth = st[1]; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -195,32 +214,68 @@
     });
   }
 
-  function pointFrom(e) {
+  function boxPoint(e) {
     var r = canvas.getBoundingClientRect();
-    return [Math.round(Math.max(0, Math.min(SW.DRAW_W, (e.clientX - r.left) / r.width * SW.DRAW_W))),
-      Math.round(Math.max(0, Math.min(SW.DRAW_H, (e.clientY - r.top) / r.height * SW.DRAW_H)))];
+    return [(e.clientX - r.left) / r.width * SW.DRAW_W, (e.clientY - r.top) / r.height * SW.DRAW_H];
+  }
+  function pointFrom(e) {
+    var b = boxPoint(e);
+    return [Math.round(Math.max(0, Math.min(SW.DRAW_W, b[0] / view.z + view.x))),
+      Math.round(Math.max(0, Math.min(SW.DRAW_H, b[1] / view.z + view.y)))];
+  }
+
+  // Fingers on the pad: one finger draws, two fingers zoom/move (and never draw).
+  var pointers = {}, liveId = null, pinch = null, waitForAllUp = false;
+  function pointerCount() { return Object.keys(pointers).length; }
+  function startPinch() {
+    var ids = Object.keys(pointers).slice(0, 2), a = pointers[ids[0]], b = pointers[ids[1]];
+    pinch = { ids: ids, dist: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: view.z, x: view.x, y: view.y };
   }
 
   canvas.addEventListener('pointerdown', function (e) {
-    if (state.strokes.length >= MAX_STROKES || drawingJson().length > DRAW_LIMIT - 200) { SW.toast('Your drawing is full! Undo or clear to keep drawing.', 'bad'); return; }
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    pointers[e.pointerId] = boxPoint(e);
+    if (pointerCount() >= 2) {
+      // Second finger: this is a zoom, not a line. Throw away the line the first finger started.
+      live = null; liveId = null;
+      waitForAllUp = true;
+      startPinch();
+      paintAll();
+      return;
+    }
+    if (waitForAllUp) return;
+    if (state.strokes.length >= MAX_STROKES || drawingJson().length > DRAW_LIMIT - 200) { SW.toast('Your drawing is full! Undo or clear to keep drawing.', 'bad'); return; }
     var p = pointFrom(e);
     live = [state.drawColor, state.drawSize, [p[0], p[1]]];
+    liveId = e.pointerId;
     paintAll();
   });
   canvas.addEventListener('pointermove', function (e) {
-    if (!live) return;
+    if (!pointers[e.pointerId]) return;
+    pointers[e.pointerId] = boxPoint(e);
+    if (pinch) {
+      var a = pointers[pinch.ids[0]], b = pointers[pinch.ids[1]];
+      if (!a || !b) return;
+      var dist = Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      var anchorX = pinch.mid[0] / pinch.z + pinch.x, anchorY = pinch.mid[1] / pinch.z + pinch.y;
+      view.z = Math.max(1, Math.min(MAX_ZOOM, pinch.z * dist / pinch.dist));
+      view.x = anchorX - mid[0] / view.z; view.y = anchorY - mid[1] / view.z;
+      clampView(); paintAll();
+      return;
+    }
+    if (!live || e.pointerId !== liveId) return;
     var p = pointFrom(e), pts = live[2];
     var dx = p[0] - pts[pts.length - 2], dy = p[1] - pts[pts.length - 1];
-    if (dx * dx + dy * dy < 9) return; // skip tiny moves to keep the drawing small
+    if (dx * dx + dy * dy < 9 / (view.z * view.z)) return; // skip tiny moves to keep the drawing small
+    if (dx === 0 && dy === 0) return;
     pts.push(p[0], p[1]);
     ctx.strokeStyle = SW.DRAW_COLORS[live[0]]; ctx.lineWidth = live[1]; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(pts[pts.length - 4], pts[pts.length - 3]); ctx.lineTo(p[0], p[1]); ctx.stroke();
   });
   function endStroke() {
     if (!live) return;
-    var st = live; live = null;
+    var st = live; live = null; liveId = null;
     state.strokes.push(st);
     if (drawingJson().length > DRAW_LIMIT) {
       state.strokes.pop();
@@ -228,8 +283,30 @@
     }
     refresh(); updateMeter();
   }
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
+  function pointerGone(e, cancelled) {
+    if (!pointers[e.pointerId]) return;
+    delete pointers[e.pointerId];
+    if (e.pointerId === liveId) {
+      if (cancelled) { live = null; liveId = null; paintAll(); } else endStroke();
+    }
+    if (pinch && pinch.ids.indexOf(String(e.pointerId)) >= 0) pinch = null;
+    if (pointerCount() === 0) waitForAllUp = false;
+  }
+  canvas.addEventListener('pointerup', function (e) { pointerGone(e, false); });
+  canvas.addEventListener('pointercancel', function (e) { pointerGone(e, true); });
+
+  // iPad: no copy/paste menu, text selection, magnifier or page zoom while drawing
+  ['touchstart', 'touchmove'].forEach(function (t) {
+    canvas.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  ['contextmenu', 'selectstart', 'gesturestart', 'gesturechange', 'dblclick'].forEach(function (t) {
+    $('drawWrap').addEventListener(t, function (e) { e.preventDefault(); });
+  });
+
+  // Zoom buttons (for Chromebooks / mouse, and an easy way back to the whole picture)
+  $('drawZoomIn').addEventListener('click', function () { zoomAround(SW.DRAW_W / 2, SW.DRAW_H / 2, view.z * 1.5); });
+  $('drawZoomOut').addEventListener('click', function () { zoomAround(SW.DRAW_W / 2, SW.DRAW_H / 2, view.z / 1.5); });
+  $('drawZoomReset').addEventListener('click', function () { view = { z: 1, x: 0, y: 0 }; clampView(); paintAll(); });
 
   // ---------- Send ----------
   function showError(msg) { $('error').textContent = msg; $('error').classList.toggle('hidden', !msg); }

@@ -34,6 +34,11 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Director page and wall preview still use fetch (they run on Mat's devices).
 - `tests/e2e_nocors.py` simulates the blocked fetch (API server without CORS headers on a different origin).
 
+## Drawing pad (iPads)
+- `view {z,x,y}`: drawing point d shows at (d − off)·z; strokes are always stored in the 600×400 drawing space. One pointer draws; a second pointer cancels the live stroke and starts a pinch (zoom 1–4×, pans with the midpoint); no drawing until every finger is lifted.
+- iOS selection/callout blocked with CSS (`-webkit-touch-callout`, `user-select`) plus preventDefault on canvas touchstart/touchmove and contextmenu/selectstart/gesture* on the draw area.
+- `tests/touch_test.py` drives multi-touch through CDP.
+
 ## Tests
 - `node tests/backend.test.js` — 14 tests, Code.gs in a vm with Apps Script mocks (`tests/gas-mock.js`).
 - `python3 tests/e2e.py` — starts `tests/server.js` (static site + fake /exec running the real Code.gs), drives student → director → wall in Chromium, screenshots in `tests/shots/`.

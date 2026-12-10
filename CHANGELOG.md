@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0 — Dec 10, 2026
+- Drawing on iPads: holding a finger down no longer brings up the copy/paste menu, text selection or magnifier.
+- Pinch with two fingers to zoom in (up to 400%) and move around the drawing. Two fingers never draw, and if one finger already started a line when the second lands, that line is thrown away. 🔍− / 🔍+ buttons and ⤢ Whole picture for Chromebooks and mice.
+
 ## 1.4.1 — Dec 10, 2026
 - Fix: in Fit all, tiny slivers could show at the bottom of columns (mostly right after approving new shoutouts). They were the tape/stickers of notes, not missing notes. Each note now has its own space, new notes fade in instead of growing in Fit all, and the wall re-fits once they settle.
 - Fit all leaves room for the ☰ Controls button in full screen.
