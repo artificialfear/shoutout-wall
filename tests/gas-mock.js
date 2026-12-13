@@ -58,8 +58,9 @@ function makeEnv() {
 
   const props = {};
   const cache = {};
+  const logged = [];
   const ctx = {
-    console,
+    console: { log: console.log, error: (...a) => { logged.push(a.join(' ')); } },
     Logger: { log: () => {} },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss,
@@ -75,7 +76,8 @@ function makeEnv() {
     },
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) },
     Utilities: {
-      DigestAlgorithm: { MD5: 'md5' }, Charset: { UTF_8: 'utf8' },
+      DigestAlgorithm: { MD5: 'md5', SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      getUuid: () => crypto.randomUUID(),
       computeDigest: (alg, s) => Array.from(crypto.createHash(alg).update(s, 'utf8').digest()).map((b) => (b > 127 ? b - 256 : b)),
       base64Encode: (bytes) => Buffer.from(bytes.map((b) => (b < 0 ? b + 256 : b))).toString('base64'),
     },
@@ -89,7 +91,7 @@ function makeEnv() {
   vm.runInContext(code, ctx, { filename: 'Code.gs' });
 
   return {
-    ctx, sheets, props, cache,
+    ctx, sheets, props, cache, logged,
     get: (params) => JSON.parse(ctx.doGet({ parameter: params || {} }).getContent()),
     post: (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).getContent()),
   };

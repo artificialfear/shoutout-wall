@@ -7,14 +7,10 @@
   var state = { key: '', walls: [], wall: null, items: [], tab: 'Pending', editing: null, busy: false };
   var base = location.origin + SW.siteDir();
 
-  function getKey() { try { return sessionStorage.getItem('sw-key') || localStorage.getItem('sw-key') || ''; } catch (e) { return ''; } }
-  function saveKey(k, remember) {
-    try {
-      sessionStorage.setItem('sw-key', k);
-      if (remember) localStorage.setItem('sw-key', k); else localStorage.removeItem('sw-key');
-    } catch (e) { /* ignore */ }
-  }
-  function clearKey() { try { sessionStorage.removeItem('sw-key'); localStorage.removeItem('sw-key'); } catch (e) { /* ignore */ } }
+  var getKey = SW.savedKey, saveKey = SW.saveKey, clearKey = SW.clearKey;
+
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function niceDate(d) { return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
 
   function post(body) {
     body.key = state.key;
@@ -76,6 +72,17 @@
     if (!w) { $('activeNote').textContent = 'No walls yet. Create one below.'; return; }
     $('openToggle').checked = !!w.open;
     $('revealToggle').checked = !!w.revealed;
+    var until = w.publicUntil ? new Date(w.publicUntil) : null;
+    $('publicRow').classList.toggle('hidden', !w.revealed);
+    if (w.revealed && until) {
+      $('publicNote').textContent = w.isPublic
+        ? 'Students (and anyone with the link) can see this wall until ' + niceDate(until) + '. After that only you can, from this page or the wall preview.'
+        : 'Public time ended ' + niceDate(until) + ': students can\'t see this wall anymore. Pick a new date to show it again.';
+      $('publicUntil').value = ymd(until);
+    }
+    var today = new Date();
+    $('publicUntil').min = ymd(today);
+    $('publicUntil').max = ymd(new Date(today.getTime() + 90 * 24 * 60 * 60 * 1000));
     $('makeActive').classList.toggle('hidden', !!w.active);
     $('activeNote').textContent = w.active
       ? 'This is the active wall: new shoutouts from students land here.'
@@ -105,6 +112,10 @@
   });
   $('revealToggle').addEventListener('change', function () {
     updateWall({ revealed: this.checked }, this.checked ? 'Wall revealed! Students can see it on their devices.' : 'Wall hidden from student devices.');
+  });
+  $('publicUntil').addEventListener('change', function () {
+    if (!this.value) return;
+    updateWall({ publicUntil: this.value }, 'Public until date saved.');
   });
   $('makeActive').addEventListener('click', function () { updateWall({ active: true }, 'Active wall changed.'); });
   $('newWall').addEventListener('click', function () {
@@ -228,6 +239,6 @@
   // ---------- Start ----------
   if (!SW.apiReady()) { $('setupWarn').classList.remove('hidden'); return; }
   var saved = getKey();
-  if (saved) signIn(saved, (function () { try { return !!localStorage.getItem('sw-key'); } catch (e) { return false; } })(), true);
+  if (saved) signIn(saved, SW.keyRemembered(), true);
   setInterval(function () { if (!state.busy) loadItems(true); }, 15000);
 })();

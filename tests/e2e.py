@@ -148,6 +148,16 @@ try:
         check(admin.inner_text('#nApproved') == '6' and admin.inner_text('#nHidden') == '1', 'manual approve and hide')
         admin.click('#revealToggle')
         admin.wait_for_timeout(500)
+        import datetime as _dt
+        in14 = (_dt.date.today() + _dt.timedelta(days=14)).isoformat()
+        admin.wait_for_selector('#publicRow:not(.hidden)')
+        check(admin.input_value('#publicUntil') == in14, 'revealing shows public-until date 14 days out (' + admin.input_value('#publicUntil') + ')')
+        check('until' in admin.inner_text('#publicNote'), 'public-until note explains who can see it')
+        in3 = (_dt.date.today() + _dt.timedelta(days=3)).isoformat()
+        admin.fill('#publicUntil', in3); admin.dispatch_event('#publicUntil', 'change')
+        admin.wait_for_timeout(700)
+        check(admin.input_value('#publicUntil') == in3, 'director can change the public-until date')
+        admin.screenshot(path=os.path.join(SHOTS, WALL.replace('/', '-').replace('.html','') + '-5b-director-public-until.png'))
         check(not aerr, 'no JS errors on director page: ' + '; '.join(aerr))
 
         # ---------- Wall after reveal ----------

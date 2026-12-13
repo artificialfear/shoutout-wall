@@ -18,13 +18,13 @@ var SHEET_WALLS = 'Walls';
 
 var HEAD_SHOUTOUTS = ['ID', 'Submitted', 'Wall ID', 'From', 'From Band', 'Category', 'To', 'Message',
   'Card Color', 'Ink Color', 'Font', 'Stickers', 'Drawing', 'Status', 'Flags', 'Reviewed'];
-var HEAD_WALLS = ['Wall ID', 'Title', 'Created', 'Active', 'Submissions Open', 'Revealed'];
+var HEAD_WALLS = ['Wall ID', 'Title', 'Created', 'Active', 'Submissions Open', 'Revealed', 'Public Until'];
 
 // Column indexes (0-based) for the Shoutouts sheet
 var C = { id: 0, ts: 1, wall: 2, from: 3, fromBand: 4, cat: 5, to: 6, msg: 7, card: 8, ink: 9,
   font: 10, stickers: 11, drawing: 12, status: 13, flags: 14, reviewed: 15 };
 // Column indexes for the Walls sheet
-var W = { id: 0, title: 1, created: 2, active: 3, open: 4, revealed: 5 };
+var W = { id: 0, title: 1, created: 2, active: 3, open: 4, revealed: 5, publicUntil: 6 };
 
 // Must match assets/common.js
 var BANDS = ['8th Grade Band', '7th Grade Band', '6th Grade Intermediate Band', '6th Grade Beginning Band'];
@@ -37,7 +37,25 @@ var DRAW_SIZES = [4, 8, 16];
 var DRAW_W = 600, DRAW_H = 400;
 var STICKERS = ['🎺', '🎷', '🥁', '🎶', '🎵', '🎼', '⭐', '🌟', '🔥', '👏', '🙌', '💜', '💙', '🏆', '🎉', '😎', '🤩', '💯', '❄️', '🪶'];
 
-var LIMITS = { from: 40, to: 60, msg: 300, drawingChars: 40000, maxStrokes: 800, maxPoints: 40000, perNamePer10Min: 12 };
+var LIMITS = { from: 40, to: 60, msg: 300, drawingChars: 40000, maxStrokes: 800, maxPoints: 40000, perNamePer10Min: 12,
+  pendingPerWall: 300, perWallPerMinute: 60 };
+
+// How long a revealed wall stays readable on student devices (and to anyone with the link).
+// After that only the director preview shows it. The director can pick another date, up to PUBLIC_MAX_DAYS ahead.
+var PUBLIC_DAYS = 14;
+var PUBLIC_MAX_DAYS = 90;
+var DAY_MS = 24 * 60 * 60 * 1000;
+var MIN_KEY_LENGTH = 10;
+
+/** The current time. Tests replace this to move the clock. */
+function now_() { return new Date(); }
+
+/** A sheet cell, ISO string or Date -> Date, or null. Works across realms (no instanceof). */
+function toDate_(v) {
+  if (v === '' || v == null) return null;
+  var d = Object.prototype.toString.call(v) === '[object Date]' ? new Date(v.getTime()) : new Date(String(v));
+  return isNaN(d.getTime()) ? null : d;
+}
 
 // Words that get a shoutout flagged for a closer look (you approve everything anyway).
 var FLAG_WORDS = ['fuck', 'shit', 'bitch', 'damn', 'hell', 'ass', 'crap', 'dick', 'sexy', 'sex', 'kill', 'die',
@@ -76,19 +94,21 @@ function showDirectorKey() {
 
 function changeDirectorKey() {
   var ui = SpreadsheetApp.getUi();
-  var res = ui.prompt('New director key', 'At least 6 characters. Leave blank to generate a random one.', ui.ButtonSet.OK_CANCEL);
+  var res = ui.prompt('New director key', 'At least ' + MIN_KEY_LENGTH + ' characters. Leave blank to generate a random one.', ui.ButtonSet.OK_CANCEL);
   if (res.getSelectedButton() !== ui.Button.OK) return;
   var key = String(res.getResponseText() || '').trim();
-  if (key && key.length < 6) { ui.alert('Too short — use at least 6 characters.'); return; }
+  if (key && key.length < MIN_KEY_LENGTH) { ui.alert('Too short — use at least ' + MIN_KEY_LENGTH + ' characters.'); return; }
   if (!key) key = makeKey_();
   PropertiesService.getScriptProperties().setProperty('DIRECTOR_KEY', key);
   ui.alert('Director key changed to: ' + key + '\nYou will need to sign in again on the director page.');
 }
 
+/** RAVEN- + 10 characters (~49 bits), from a SHA-256 of a random UUID (Math.random isn't meant for secrets). */
 function makeKey_() {
   var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + '|' + now_().getTime(), Utilities.Charset.UTF_8);
   var out = '';
-  for (var i = 0; i < 8; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (var i = 0; i < 10; i++) out += chars.charAt(((bytes[i] % 256) + 256) % 256 % chars.length);
   return 'RAVEN-' + out;
 }
 
@@ -103,7 +123,8 @@ function doGet(e) {
     if (p.action === 'status') return json_(submitStatus_(p.cid), cb);
     return json_({ ok: true, app: 'Raven Band Shoutout Wall' }, cb);
   } catch (err) {
-    return json_({ ok: false, error: 'Server error: ' + err.message }, cb);
+    console.error('doGet: ' + (err && err.stack || err));
+    return json_({ ok: false, error: GENERIC_ERROR }, cb);
   }
 }
 
@@ -129,11 +150,15 @@ function doPost(e) {
     if (String(body.action || '').indexOf('admin') === 0) return json_(admin_(body));
     return json_({ ok: false, error: 'Unknown action.' });
   } catch (err) {
-    var bad = { ok: false, error: 'Server error: ' + err.message };
+    console.error('doPost: ' + (err && err.stack || err));
+    var bad = { ok: false, error: GENERIC_ERROR };
     if (body && body.action === 'submit') rememberStatus_(body.cid, bad);
     return json_(bad);
   }
 }
+
+// Internal error details go to the Executions log, not to whoever sent the request.
+var GENERIC_ERROR = 'Something went wrong on the wall. Wait a few seconds and try again.';
 
 function cleanCid_(cid) { return String(cid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40); }
 
@@ -175,8 +200,23 @@ function ensureSheets_() {
     w = ss.insertSheet(SHEET_WALLS);
     w.getRange(1, 1, 1, HEAD_WALLS.length).setValues([HEAD_WALLS]).setFontWeight('bold');
     w.setFrozenRows(1);
+  } else if (String(w.getRange(1, W.publicUntil + 1).getValue()) !== HEAD_WALLS[W.publicUntil]) {
+    migratePublicUntil_(w);
   }
   return { shoutouts: s, walls: w };
+}
+
+/** Sheets made before "Public Until" existed: add the column, and give walls that are already
+ *  revealed the normal public time starting now (instead of staying public forever). */
+function migratePublicUntil_(w) {
+  w.getRange(1, W.publicUntil + 1).setValue(HEAD_WALLS[W.publicUntil]).setFontWeight('bold');
+  var last = w.getLastRow();
+  if (last < 2) return;
+  var vals = w.getRange(2, 1, last - 1, HEAD_WALLS.length).getValues();
+  var until = new Date(now_().getTime() + PUBLIC_DAYS * DAY_MS);
+  vals.forEach(function (r, i) {
+    if (r[W.id] && bool_(r[W.revealed]) && !toDate_(r[W.publicUntil])) w.getRange(i + 2, W.publicUntil + 1).setValue(until);
+  });
 }
 
 function rows_(sheet, width) {
@@ -199,7 +239,8 @@ function listWalls_() {
   var w = ensureSheets_().walls;
   return rows_(w, HEAD_WALLS.length).map(function (r, i) {
     return { row: i + 2, id: String(r[W.id]), title: String(r[W.title]), created: r[W.created],
-      active: bool_(r[W.active]), open: bool_(r[W.open]), revealed: bool_(r[W.revealed]) };
+      active: bool_(r[W.active]), open: bool_(r[W.open]), revealed: bool_(r[W.revealed]),
+      publicUntil: toDate_(r[W.publicUntil]) };
   }).filter(function (x) { return x.id; });
 }
 
@@ -221,12 +262,18 @@ function createWall_(title) {
   while (findWall_(id)) id += Math.floor(Math.random() * 36).toString(36).toUpperCase();
   // Only one active wall at a time
   listWalls_().forEach(function (x) { if (x.active) w.getRange(x.row, W.active + 1).setValue(false); });
-  w.appendRow([id, safeText_(title), new Date(), true, true, false]);
+  w.appendRow([id, safeText_(title), now_(), true, true, false, '']);
   return id;
 }
 
+/** Revealed and its public time hasn't run out. */
+function isPublic_(x) {
+  return !!(x && x.revealed && x.publicUntil && now_().getTime() <= x.publicUntil.getTime());
+}
+
 function wallOut_(x) {
-  return x ? { id: x.id, title: x.title, open: x.open, revealed: x.revealed, active: x.active } : null;
+  return x ? { id: x.id, title: x.title, open: x.open, revealed: x.revealed, active: x.active,
+    publicUntil: x.publicUntil ? x.publicUntil.toISOString() : '', isPublic: isPublic_(x) } : null;
 }
 
 function getConfig_() {
@@ -283,8 +330,9 @@ function getPublicWall_(wallId, sinceRev) {
   var w = wallId ? findWall_(wallId) : activeWall_();
   if (!w) return { ok: false, error: 'No wall found.' };
   var out;
-  if (!w.revealed) {
+  if (!isPublic_(w)) {
     out = { ok: true, wall: wallOut_(w), revealed: false, cards: [] };
+    if (w.revealed) out.expired = true; // its public time ran out
   } else {
     var cards = allShoutouts_().filter(function (x) { return x.wall === w.id && x.status === 'Approved'; })
       .map(publicCard_);
@@ -419,37 +467,66 @@ function submit_(b) {
   try {
     // Simple per-name rate limit and duplicate check
     var cache = CacheService.getScriptCache();
+    var s = ensureSheets_().shoutouts;
     var rateKey = 'rate:' + wall.id + ':' + from.toLowerCase();
     var count = Number(cache.get(rateKey) || 0);
     if (count >= LIMITS.perNamePer10Min) return { ok: false, error: 'Whoa, that\'s a lot of shoutouts! Take a short break and try again in a few minutes.' };
     var dupKey = 'dup:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, wall.id + '|' + from + '|' + to + '|' + message, Utilities.Charset.UTF_8));
     if (cache.get(dupKey)) return { ok: true, id: cache.get(dupKey), duplicate: true };
 
+    // Whole-wall limits: the per-name limit alone is easy to dodge by changing the name.
+    var minuteKey = 'wallmin:' + wall.id + ':' + Math.floor(now_().getTime() / 60000);
+    var perMinute = Number(cache.get(minuteKey) || 0);
+    if (perMinute >= LIMITS.perWallPerMinute) return { ok: false, error: 'Lots of shoutouts are coming in right now! Wait a minute and press Send again.' };
+    if (pendingCount_(s, wall.id) >= LIMITS.pendingPerWall) return { ok: false, error: 'The wall has a lot of shoutouts waiting for Mr. Graham. Try again later.' };
+
     var id = 'S' + new Date().getTime().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase();
     var flags = flagsFor_(from, category, to, message, drawing);
-    var s = ensureSheets_().shoutouts;
     s.appendRow([id, new Date(), wall.id, safeText_(from), fromBand, category, safeText_(to), safeText_(message),
       card, ink, font, stickers.join(' '), drawing, 'Pending', flags, '']);
     cache.put(rateKey, String(count + 1), 600);
     cache.put(dupKey, id, 300);
+    cache.put(minuteKey, String(perMinute + 1), 120);
     return { ok: true, id: id };
   } finally {
     lock.releaseLock();
   }
 }
 
+/** Pending shoutouts on one wall (reads just the Wall ID and Status columns). */
+function pendingCount_(s, wallId) {
+  var last = s.getLastRow();
+  if (last < 2) return 0;
+  var walls = s.getRange(2, C.wall + 1, last - 1, 1).getValues();
+  var stats = s.getRange(2, C.status + 1, last - 1, 1).getValues();
+  var n = 0;
+  for (var i = 0; i < walls.length; i++) if (String(walls[i][0]) === wallId && String(stats[i][0]) === 'Pending') n++;
+  return n;
+}
+
 /* ============================== Director tools ============================== */
 
+/** The right key always works. Wrong guesses are counted for everyone, so someone spamming bad keys
+ *  gets "too many" but can't lock the director out. (A random key is ~49 bits: guessing isn't practical.) */
 function checkKey_(key) {
+  var real = PropertiesService.getScriptProperties().getProperty('DIRECTOR_KEY');
+  if (real && String(key || '') === real) return '';
   var cache = CacheService.getScriptCache();
   var fails = Number(cache.get('adminFails') || 0);
+  cache.put('adminFails', String(fails + 1), 600);
   if (fails >= 10) return 'Too many wrong keys. Wait 10 minutes and try again.';
-  var real = PropertiesService.getScriptProperties().getProperty('DIRECTOR_KEY');
-  if (!real || String(key || '') !== real) {
-    cache.put('adminFails', String(fails + 1), 600);
-    return 'That director key is not right.';
-  }
-  return '';
+  return 'That director key is not right.';
+}
+
+/** "YYYY-MM-DD" -> end of that day (script time zone), or null if it isn't a date from today to PUBLIC_MAX_DAYS ahead. */
+function parsePublicUntil_(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m) return null;
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
+  if (isNaN(d.getTime()) || d.getDate() !== Number(m[3])) return null;
+  var now = now_().getTime();
+  if (d.getTime() < now || d.getTime() > now + PUBLIC_MAX_DAYS * DAY_MS) return null;
+  return d;
 }
 
 function admin_(b) {
@@ -528,7 +605,18 @@ function admin_(b) {
       if (!wall) return { ok: false, error: 'Wall not found.' };
       var ws = ensureSheets_().walls;
       if (typeof b.open === 'boolean') ws.getRange(wall.row, W.open + 1).setValue(b.open);
-      if (typeof b.revealed === 'boolean') ws.getRange(wall.row, W.revealed + 1).setValue(b.revealed);
+      if (typeof b.revealed === 'boolean') {
+        ws.getRange(wall.row, W.revealed + 1).setValue(b.revealed);
+        // Revealing starts (or restarts) the public time unless a later date is already set.
+        if (b.revealed && !isPublic_({ revealed: true, publicUntil: wall.publicUntil })) {
+          ws.getRange(wall.row, W.publicUntil + 1).setValue(new Date(now_().getTime() + PUBLIC_DAYS * DAY_MS));
+        }
+      }
+      if (b.publicUntil !== undefined) {
+        var until = parsePublicUntil_(b.publicUntil);
+        if (!until) return { ok: false, error: 'Pick a date from today to ' + PUBLIC_MAX_DAYS + ' days from now.' };
+        ws.getRange(wall.row, W.publicUntil + 1).setValue(until);
+      }
       if (typeof b.title === 'string' && clean_(b.title, 80).length >= 2) ws.getRange(wall.row, W.title + 1).setValue(safeText_(clean_(b.title, 80)));
       if (b.active === true) {
         listWalls_().forEach(function (x) { ws.getRange(x.row, W.active + 1).setValue(x.id === wall.id); });

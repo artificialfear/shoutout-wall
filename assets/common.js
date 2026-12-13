@@ -318,6 +318,37 @@
     } catch (e) { return null; }
   }
 
+  // ---- Director key on this device ----
+  // Kept for this tab (sessionStorage). "Remember" also keeps it in localStorage for 30 days;
+  // a remembered key without an expiry (saved by an older version) is thrown away.
+  var KEY_DAYS = 30;
+  function savedKey() {
+    try {
+      var k = sessionStorage.getItem('sw-key');
+      if (k) return k;
+      k = localStorage.getItem('sw-key');
+      if (!k) return '';
+      var exp = Number(localStorage.getItem('sw-key-exp') || 0);
+      if (!exp || Date.now() > exp) { clearKey(); return ''; }
+      return k;
+    } catch (e) { return ''; }
+  }
+  function keyRemembered() {
+    try { return !!localStorage.getItem('sw-key') && Number(localStorage.getItem('sw-key-exp') || 0) > Date.now(); } catch (e) { return false; }
+  }
+  function saveKey(k, remember) {
+    try {
+      sessionStorage.setItem('sw-key', k);
+      if (remember) {
+        localStorage.setItem('sw-key', k);
+        localStorage.setItem('sw-key-exp', String(Date.now() + KEY_DAYS * 24 * 60 * 60 * 1000));
+      } else { localStorage.removeItem('sw-key'); localStorage.removeItem('sw-key-exp'); }
+    } catch (e) { /* ignore */ }
+  }
+  function clearKey() {
+    try { sessionStorage.removeItem('sw-key'); localStorage.removeItem('sw-key'); localStorage.removeItem('sw-key-exp'); } catch (e) { /* ignore */ }
+  }
+
   function toast(msg, kind) {
     var t = document.getElementById('toast');
     if (!t) { t = el('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
@@ -331,6 +362,7 @@
     CARD_COLORS: CARD_COLORS, INK_COLORS: INK_COLORS, DRAW_COLORS: DRAW_COLORS, DRAW_SIZES: DRAW_SIZES, FONTS: FONTS,
     STICKERS: STICKERS, BANDS: BANDS, CATEGORIES: CATEGORIES, DRAW_W: DRAW_W, DRAW_H: DRAW_H,
     siteDir: siteDir, apiUrl: apiUrl, apiReady: apiReady, apiGet: apiGet, apiPost: apiPost, apiSubmit: apiSubmit,
-    el: el, encodeDrawing: encodeDrawing, parseDrawing: parseDrawing, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast
+    el: el, encodeDrawing: encodeDrawing, parseDrawing: parseDrawing, renderCard: renderCard, drawingSvg: drawingSvg, strokePath: strokePath, initTheme: initTheme, store: store, toast: toast,
+    savedKey: savedKey, saveKey: saveKey, clearKey: clearKey, keyRemembered: keyRemembered
   };
 })();

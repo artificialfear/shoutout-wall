@@ -19,7 +19,8 @@ const good = { action: 'submit', from: 'Jordan T.', fromBand: '7th Grade Band', 
 
 test('setup creates a wall, sheets and a director key', () => {
   const { env, key } = fresh();
-  assert.ok(/^RAVEN-[A-Z0-9]{8}$/.test(key));
+  assert.ok(/^RAVEN-[A-HJ-NP-Z2-9]{10}$/.test(key), key);
+  assert.notStrictEqual(env.ctx.makeKey_(), env.ctx.makeKey_(), 'keys are random');
   const cfg = env.get({ action: 'config' });
   assert.strictEqual(cfg.wall.title, 'Winterlude Shoutouts');
   assert.strictEqual(cfg.wall.open, true);
@@ -66,14 +67,15 @@ test('director preview shows approved cards before reveal', () => {
   assert.strictEqual(p.cards.length, 1);
 });
 
-test('admin actions need the right key and lock out after 10 misses', () => {
+test('wrong keys are refused; spamming wrong keys never locks out the right key', () => {
   const { env, key } = fresh();
   const bad = env.post({ action: 'adminList', key: 'nope' });
   assert.strictEqual(bad.ok, false);
   assert.strictEqual(bad.auth, false);
-  for (let i = 0; i < 10; i++) env.post({ action: 'adminList', key: 'nope' });
-  const locked = env.post({ action: 'adminList', key });
-  assert.ok(/Too many/.test(locked.error));
+  for (let i = 0; i < 25; i++) env.post({ action: 'adminList', key: 'nope' + i });
+  assert.ok(/Too many/.test(env.post({ action: 'adminList', key: 'still-wrong' }).error), 'wrong keys get "too many"');
+  const ok = env.post({ action: 'adminList', key });
+  assert.ok(ok.ok, 'right key still works: ' + ok.error);
 });
 
 test('closed walls refuse shoutouts', () => {
@@ -233,6 +235,115 @@ test('wall check sends nothing when unchanged, everything after a change', () =>
   // director preview works the same way
   const p1 = env.post({ action: 'adminPreview', key });
   assert.strictEqual(env.post({ action: 'adminPreview', key, rev: p1.rev }).unchanged, true);
+});
+
+// ---------- Audit fixes (Dec 13, 2026) ----------
+const DAY = 24 * 60 * 60 * 1000;
+function clock(env, ms) { env.ctx.now_ = () => new Date(ms); }
+
+function revealedWithCard(env, key) {
+  const wallId = env.get({ action: 'config' }).wall.id;
+  const a = env.post(good);
+  env.post({ action: 'adminSetStatus', key, ids: [a.id], status: 'Approved' });
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, revealed: true });
+  return wallId;
+}
+
+test('revealing sets a public-until date 14 days out', () => {
+  const { env, key } = fresh();
+  const t0 = Date.parse('2026-12-14T15:00:00Z'); clock(env, t0);
+  revealedWithCard(env, key);
+  const w = env.get({ action: 'config' }).wall;
+  assert.strictEqual(Date.parse(w.publicUntil), t0 + 14 * DAY);
+  assert.strictEqual(w.isPublic, true);
+});
+
+test('after its public time the wall is hidden from the public, director preview still works', () => {
+  const { env, key } = fresh();
+  const t0 = Date.parse('2026-12-14T15:00:00Z'); clock(env, t0);
+  const wallId = revealedWithCard(env, key);
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 1);
+  clock(env, t0 + 15 * DAY);
+  env.cache['pubwall'] && delete env.cache['pubwall'];
+  const pub = env.get({ action: 'wall' });
+  assert.strictEqual(pub.revealed, false);
+  assert.strictEqual(pub.expired, true);
+  assert.strictEqual(pub.cards.length, 0, 'no names or messages after expiry');
+  assert.strictEqual(env.get({ action: 'wall', wall: wallId }).cards.length, 0, 'not by id either');
+  assert.strictEqual(env.post({ action: 'adminPreview', key }).cards.length, 1, 'director still sees it');
+  // Revealing again restarts the clock
+  env.post({ action: 'adminUpdateWall', key, wall: wallId, revealed: true });
+  assert.strictEqual(env.get({ action: 'wall' }).cards.length, 1);
+});
+
+test('director can pick the public-until date (today to 90 days), bad dates refused', () => {
+  const { env, key } = fresh();
+  clock(env, new Date(2026, 11, 14, 10, 0, 0).getTime());
+  const wallId = revealedWithCard(env, key);
+  const r = env.post({ action: 'adminUpdateWall', key, wall: wallId, publicUntil: '2026-12-20' });
+  assert.ok(r.ok, r.error);
+  const until = new Date(env.get({ action: 'config' }).wall.publicUntil);
+  assert.deepStrictEqual([until.getFullYear(), until.getMonth(), until.getDate(), until.getHours()], [2026, 11, 20, 23]);
+  for (const bad of ['2026-12-01', '2027-06-01', '2026-02-30', 'soon', '']) {
+    assert.strictEqual(env.post({ action: 'adminUpdateWall', key, wall: wallId, publicUntil: bad }).ok, false, bad);
+  }
+});
+
+test('sheets made before Public Until: column added, revealed walls get 14 days from now', () => {
+  const { env, key } = fresh();
+  const wallId = revealedWithCard(env, key);
+  const w = env.sheets.Walls.data;
+  w[0].length = 6; w[1].length = 6;            // what the live sheet looks like today
+  const t0 = Date.parse('2026-12-14T15:00:00Z'); clock(env, t0);
+  const cfg = env.get({ action: 'config' }).wall;
+  assert.strictEqual(w[0][6], 'Public Until');
+  assert.strictEqual(Date.parse(cfg.publicUntil), t0 + 14 * DAY);
+  assert.strictEqual(env.get({ action: 'wall', wall: wallId }).cards.length, 1);
+  // a wall that was never revealed stays without a date
+  const c = env.post({ action: 'adminCreateWall', key, title: 'Spring Concert Shoutouts' });
+  assert.strictEqual(c.active.publicUntil, '');
+  assert.strictEqual(c.active.isPublic, false);
+});
+
+test('changing names does not get around the whole-wall limits', () => {
+  const { env } = fresh();
+  let t = Date.parse('2026-12-14T15:00:30Z'); clock(env, t);
+  let last;
+  for (let i = 0; i < 61; i++) last = env.post(Object.assign({}, good, { from: 'Spammer ' + i, message: 'Spam ' + i }));
+  assert.strictEqual(last.ok, false);
+  assert.ok(/Wait a minute/.test(last.error), last.error);
+  assert.strictEqual(env.sheets.Shoutouts.data.length - 1, 60);
+  // next minute: allowed again, until 300 are pending on the wall
+  for (let m = 1; m <= 5; m++) {
+    clock(env, t + m * 60000);
+    for (let i = 0; i < 60; i++) last = env.post(Object.assign({}, good, { from: 'S' + m + '-' + i, message: 'Spam ' + m + ' ' + i }));
+  }
+  assert.strictEqual(env.sheets.Shoutouts.data.length - 1, 300, 'stops at 300 pending');
+  assert.ok(/waiting/.test(last.error), last.error);
+});
+
+test('approving pending shoutouts makes room under the pending cap', () => {
+  const { env, key } = fresh();
+  const ids = [];
+  for (let m = 0; m < 5; m++) {
+    clock(env, Date.parse('2026-12-14T15:00:00Z') + m * 60000);
+    for (let i = 0; i < 60; i++) ids.push(env.post(Object.assign({}, good, { from: 'S' + m + '-' + i, message: 'Hi ' + m + ' ' + i })).id);
+  }
+  clock(env, Date.parse('2026-12-14T15:10:00Z'));
+  assert.strictEqual(env.post(Object.assign({}, good, { from: 'Late Kid', message: 'late one' })).ok, false);
+  env.post({ action: 'adminSetStatus', key, ids: ids.slice(0, 10), status: 'Approved' });
+  assert.ok(env.post(Object.assign({}, good, { from: 'Late Kid', message: 'late one' })).ok);
+});
+
+test('server errors do not send internal details', () => {
+  const { env } = fresh();
+  env.ctx.SpreadsheetApp.getActiveSpreadsheet = () => { throw new Error('Exception: secret internal detail sheet 1hG9'); };
+  const r = env.get({ action: 'config' });
+  assert.strictEqual(r.ok, false);
+  assert.ok(!/secret|1hG9|Exception/.test(r.error), r.error);
+  const p = env.post(good);
+  assert.ok(!/secret|1hG9/.test(p.error), p.error);
+  assert.ok(env.logged.some((l) => /secret internal detail/.test(l)), 'real error goes to the log');
 });
 
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

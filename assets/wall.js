@@ -21,7 +21,7 @@
   };
 
   function directorKey() {
-    try { return sessionStorage.getItem('sw-key') || localStorage.getItem('sw-key') || ''; } catch (e) { return ''; }
+    return SW.savedKey();
   }
 
   function applyScale(noSave) {
@@ -70,11 +70,13 @@
       return;
     }
     var key = directorKey();
+    // A wall left open past its public time: ask for everything again so the server can take it down.
+    if (state.publicUntil && Date.now() > state.publicUntil) { state.rev = ''; state.publicUntil = 0; }
     var req = key ? SW.apiPost({ action: 'adminPreview', key: key, wall: wallId, rev: state.rev })
       : SW.apiGet({ action: 'wall', wall: wallId, rev: state.rev });
     req.then(function (res) {
       if (key && res && res.auth === false) {
-        try { sessionStorage.removeItem('sw-key'); } catch (e) { /* ignore */ }
+        SW.clearKey();
         state.rev = '';
         return load();
       }
@@ -96,6 +98,7 @@
     document.title = (w.title || 'Shoutout Wall') + ' · Raven Band';
     state.preview = !!res.preview && !w.revealed;
     state.wallOpen = !!w.open;
+    state.publicUntil = w.publicUntil ? Date.parse(w.publicUntil) : 0;
     $('previewBanner').classList.toggle('hidden', !state.preview);
 
     if (!res.revealed) {
@@ -106,7 +109,9 @@
       $('spotNav').classList.add('hidden');
       $('count').textContent = '';
       $('closedTitle').textContent = w.title ? w.title : 'The wall is being built!';
-      $('closedText').textContent = 'The wall is being built! Shoutouts will appear here when Mr. Graham reveals it.';
+      $('closedText').textContent = res.expired
+        ? 'This wall has been taken down. Thanks for all the shoutouts!'
+        : 'The wall is being built! Shoutouts will appear here when Mr. Graham reveals it.';
       $('sendLink').classList.toggle('hidden', !w.open);
       $('sendUrl').textContent = location.host + appDir();
       showQr();
@@ -406,13 +411,13 @@
     if (!k) return;
     SW.apiPost({ action: 'adminPreview', key: k, wall: wallId }).then(function (res) {
       if (!res.ok) { SW.toast(res.error || 'Wrong key.', 'bad'); return; }
-      try { sessionStorage.setItem('sw-key', k); } catch (e) { /* ignore */ }
+      SW.saveKey(k, false);
       $('keyInput').value = '';
       handle(res);
     }).catch(function () { SW.toast('Couldn\'t reach the wall.', 'bad'); });
   });
   $('endPreview').addEventListener('click', function () {
-    try { sessionStorage.removeItem('sw-key'); localStorage.removeItem('sw-key'); } catch (e) { /* ignore */ }
+    SW.clearKey();
     state.cards = []; state.ids = {}; state.rev = '';
     Object.keys(state.slots).forEach(dropSlot);
     load();

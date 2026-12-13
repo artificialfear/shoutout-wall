@@ -16,11 +16,14 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - Text that starts with `= + - @` is stored with a leading apostrophe so it can't become a formula.
 - Drawings: 600×400 space, ≤40,000 chars (one cell is 50,000 max), ≤800 strokes, ≤40,000 points, fixed palette, coordinates clamped, rendered as SVG. Stored in compact **v2** `{"v":2,"s":[[colorKey,size,"<points>"]]}`: first x,y as 2 base64url chars each, then per-coordinate deltas (−31..31 = 1 char, else `_`+2 chars) — ~2 chars/point vs ~8. Codec is duplicated in Code.gs (`encodePoints_`/`decodePoints_`) and common.js; keep them identical. Server still accepts the old `{"s":[[c,size,[x,y,...]]]}` and re-stores as v2; old rows already in the sheet render as-is.
 - Flags (just for review, nothing is blocked): word list, same name as sender, all caps, has drawing.
-- Rate limit 12 shoutouts / name / 10 min; duplicate sends within 5 min are ignored.
+- Rate limits: 12 shoutouts / name / 10 min; whole wall 60 / minute (CacheService `wallmin:`) and 300 Pending per wall (`pendingCount_` reads the Wall ID + Status columns). Duplicate sends within 5 min are ignored.
+- Public time (1.9.0): Walls column G "Public Until". Revealing sets it to now + 14 days unless a later date is already set; director can pick today..+90 days (`parsePublicUntil_`, end of day, script time zone America/New_York). Public wall/`?wall=ID` only serves cards while `isPublic_` (revealed AND not past Public Until); after that it returns `revealed:false, expired:true`. adminPreview ignores it. Old sheets get the column added by `migratePublicUntil_` on the first request (already-revealed walls get 14 days from then). `now_()` exists so tests can move the clock.
+- Director key: the right key always works; wrong guesses are counted globally (10 → "too many" for wrong guesses only). New keys: RAVEN- + 10 chars from SHA-256 of a UUID. Custom keys ≥ 10 chars.
+- Errors: doGet/doPost send a generic message; the real error goes to console.error (Executions log).
 - Front end: `assets/common.js` (palettes — must match Code.gs — API, card renderer), `student.js`, `wall.js`, `admin.js`. Fonts (Patrick Hand, Permanent Marker, OFL) bundled in `assets/fonts`. No CDNs.
 - Requests use `Content-Type: text/plain` POSTs to avoid CORS preflight against Apps Script.
 - `?api=` URL param overrides the API (only script.google.com or localhost) — used by tests.
-- Director key: sessionStorage by default, localStorage if "Remember on this device". If the key is present, wall.html shows a director preview before reveal.
+- Director key: `SW.savedKey/saveKey/clearKey` in common.js. sessionStorage by default; "Remember on this device" also stores it in localStorage with `sw-key-exp` (30 days). A remembered key without an expiry (pre-1.9.0) is deleted. If the key is present, wall.html shows a director preview; a rejected key is cleared everywhere (no retry loop).
 - QR code: `assets/qrcode.js` (qrcode-generator, MIT, bundled). wall.html shows a big QR in the closed view and a corner badge on the revealed wall while the wall is open for submissions; 📱 QR button toggles it.
 - Live wall: wall.js polls every 10–13 s (skips while the tab is hidden) and only redraws when cards were added/removed; new cards render first with `.new`. Server caches the public wall JSON for 5 s (CacheService key `pubwall`), cleared on any director change.
 - Full screen: `body.is-fs` hides the top bar (fullscreenchange), F key toggles, fallback if requestFullscreen is refused.
@@ -40,7 +43,8 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - `tests/touch_test.py` drives multi-touch through CDP.
 
 ## Tests
-- `node tests/backend.test.js` — 14 tests, Code.gs in a vm with Apps Script mocks (`tests/gas-mock.js`).
+- `node tests/frontend.test.js` — key storage/expiry, noindex on every page.
+- `node tests/backend.test.js` — 24 tests, Code.gs in a vm with Apps Script mocks (`tests/gas-mock.js`).
 - `python3 tests/e2e.py` — starts `tests/server.js` (static site + fake /exec running the real Code.gs), drives student → director → wall in Chromium, screenshots in `tests/shots/`.
 - Fictional students only.
 
@@ -62,6 +66,11 @@ Post-concert shoutout wall for Raven Band. GitHub Pages front end (artificialfea
 - To promote: copy beta/wall.js over assets/wall.js and fold beta/beta.css into assets/app.css (keep the appDir() QR fix only for beta), run tools/version.py, test with `python3 tests/e2e.py` and `WALL=beta/wall.html python3 tests/e2e.py`.
 - Backend: `WALL_REV` unchanged-check is back in Code.gs (live wall ignores it).
 
+## Audit (Dec 13, 2026)
+- Repo + full history checked: no student data, keys or school emails. Data sheet is owner-only (verified with Drive permissions), so the sheet link in this file is harmless.
+- Fixed in 1.9.0: public-forever walls, global director lockout, name-swap spam, remembered keys never expiring, internal error text. See CHANGELOG.
+
 ## Open items
+- Deploy 1.9.0 backend: edit deployment "Shoutout Wall v1" → New version (never a new deployment). Front end goes live when main is pushed (GitHub Pages).
 - Confirm student Chromebooks can reach script.google.com / script.googleusercontent.com on the school network (the reflection form works, but Apps Script web apps haven't been tested on student devices).
 - First wall is created by setup as "Winterlude Shoutouts".

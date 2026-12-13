@@ -379,7 +379,8 @@
     $('wallTitle').textContent = w.title;
     if (!w.open) {
       $('closedTitle').textContent = 'Shoutouts for "' + w.title + '" are closed';
-      $('closedText').textContent = w.revealed ? 'The wall is up. Go see what everyone wrote!' : 'Mr. Graham will open the wall soon.';
+      $('closedText').textContent = w.isPublic ? 'The wall is up. Go see what everyone wrote!'
+        : (w.revealed ? 'This wall has been taken down. Thanks for all the shoutouts!' : 'Mr. Graham will open the wall soon.');
       show('closed');
       return;
     }

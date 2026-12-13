@@ -21,8 +21,8 @@
   <h2>Director sign in</h2>
   <p class="hint">Use the director key from your sheet (menu: Shoutout Wall → Show director key).</p>
   <label class="field"><span>Director key</span><input class="input" id="key" type="password" autocomplete="off"></label>
-  <label class="toggle" style="font-weight:600"><input type="checkbox" id="remember"> Remember on this device</label>
-  <p class="muted" style="font-size:13px">Only check this on your own computer, not the shared viewboard.</p>
+  <label class="toggle" style="font-weight:600"><input type="checkbox" id="remember"> Remember on this device for 30 days</label>
+  <p class="muted" style="font-size:13px"><strong>Your own computer only.</strong> Never on the viewboard or a student device: anyone at a remembered device can approve shoutouts.</p>
   <div class="error-box hidden" id="loginError"></div>
   <button class="btn primary big" id="loginBtn" type="button" style="width:100%;margin-top:8px">Sign in</button>
 </section>
@@ -34,6 +34,10 @@
       <label class="toggle"><input type="checkbox" id="openToggle"> Students can send shoutouts</label>
       <label class="toggle"><input type="checkbox" id="revealToggle"> Wall revealed to student devices</label>
       <button class="btn hidden" id="makeActive" type="button">⭐ Make this the active wall</button>
+    </div>
+    <div id="publicRow" class="hidden" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label class="field" style="margin:0"><span>Public until</span><input class="input" id="publicUntil" type="date"></label>
+      <p class="muted" id="publicNote" style="margin:0;font-size:14px;flex:1;min-width:240px"></p>
     </div>
     <p class="muted" id="activeNote" style="margin:10px 0 0;font-size:14px"></p>
     <details style="margin-top:12px">
@@ -63,7 +67,7 @@
 </main>
 
 <script src="config.js?v=72ac0bf3"></script>
-<script src="assets/common.js?v=7b49c573"></script>
-<script src="assets/admin.js?v=ad656a95"></script>
+<script src="assets/common.js?v=5aab603c"></script>
+<script src="assets/admin.js?v=f0ca2d9d"></script>
 </body>
 </html>

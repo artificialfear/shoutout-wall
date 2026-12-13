@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0 — Dec 13, 2026 (privacy/security audit)
+- Walls stop being public after a set time: revealing a wall starts 14 days of public viewing ("Public until" on the director page, changeable from today to 90 days out). After that, student devices and anyone with the link see "This wall has been taken down"; the director preview still shows everything. Walls already revealed before this update get 14 days from the first request after it goes live.
+- Spamming wrong director keys can no longer lock the director out: the right key always works. New random keys are 10 characters (custom keys need at least 10).
+- Whole-wall limits on top of the per-name limit (which could be dodged by typing a new name): at most 60 shoutouts a minute and 300 waiting for review per wall.
+- "Remember on this device" now lasts 30 days, and keys remembered by older versions are forgotten. Fixed a loop where a wall page kept retrying an old remembered key after the key was changed.
+- Error replies no longer include internal details (they go to the Executions log).
+- All pages ask search engines not to index them.
+
 ## 1.8.1 — Dec 10, 2026
 - The tape on each note now shrinks and grows with the note, so it isn't oversized in Fit all.
 
